@@ -1,3 +1,5 @@
+"""SQLAlchemy ORM model and role enumeration for platform user accounts."""
+
 from sqlalchemy import Column, Integer, String, DateTime, Enum
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
@@ -6,6 +8,8 @@ import enum
 
 
 class UserRole(str, enum.Enum):
+    """Supported application roles enforced across backend and frontend."""
+
     PARENT = "parent"
     TEACHER = "teacher"
     STUDENT = "student"
@@ -13,6 +17,12 @@ class UserRole(str, enum.Enum):
 
 
 class User(Base):
+    """Registered account record in the ``users`` table.
+
+    Linked one-to-many with :class:`~app.models.student.Student` via
+    ``Student.parent_id``.
+    """
+
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)

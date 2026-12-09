@@ -1,3 +1,8 @@
+/// Centralized REST API endpoint constants and base URL configuration.
+///
+/// Uses `http://10.0.2.2:8000` by default for Android emulator host loopback;
+/// update [baseUrl] to `http://127.0.0.1:8000` for Web/Desktop or the host LAN
+/// IP for physical devices.
 class ApiConfig {
   // Base URL for the backend API
   // Change this to match your backend server address

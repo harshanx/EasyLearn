@@ -1,3 +1,5 @@
+"""Pydantic request and response schemas for user accounts and login."""
+
 from pydantic import BaseModel, EmailStr
 from datetime import datetime
 from typing import Optional

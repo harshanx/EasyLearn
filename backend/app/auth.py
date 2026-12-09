@@ -1,3 +1,10 @@
+"""JWT authentication and bcrypt password-hashing utilities.
+
+Provides OAuth2 bearer token extraction (``oauth2_scheme``), HS256 JWT
+creation/decoding, and FastAPI dependencies (``get_current_user`` and
+``get_current_active_user``) used by protected API routers.
+"""
+
 from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt  # type: ignore # pyright: ignore # pyrefly: ignore

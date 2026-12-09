@@ -1,3 +1,5 @@
+"""SQLAlchemy ORM model and enums for targeted learning interventions."""
+
 from sqlalchemy import Column, Integer, String, Text, DateTime, Enum
 from sqlalchemy.sql import func
 from app.database import Base
@@ -5,6 +7,8 @@ import enum
 
 
 class InterventionCategory(str, enum.Enum):
+    """Cognitive/academic domain targeted by an intervention activity."""
+
     READING = "reading"
     WRITING = "writing"
     MEMORY = "memory"
@@ -15,12 +19,16 @@ class InterventionCategory(str, enum.Enum):
 
 
 class InterventionDifficulty(str, enum.Enum):
+    """Difficulty tier for filtering or presenting an activity."""
+
     BEGINNER = "beginner"
     INTERMEDIATE = "intermediate"
     ADVANCED = "advanced"
 
 
 class Intervention(Base):
+    """Learning intervention activity stored in the ``interventions`` table."""
+
     __tablename__ = "interventions"
 
     id = Column(Integer, primary_key=True, index=True)

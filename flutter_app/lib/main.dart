@@ -13,6 +13,11 @@ import 'features/student/screens/student_dashboard.dart';
 import 'features/admin/screens/admin_dashboard.dart';
 import 'features/settings/screens/settings_screen.dart';
 
+/// Application entrypoint for the EasyLearn Flutter client.
+///
+/// Initializes `SharedPreferences`, injects [SettingsNotifier] via Riverpod,
+/// and configures Material 3 monochrome theming, trilingual localization
+/// (`en`, `ml`, `hi`), and role-based dashboard routing.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();

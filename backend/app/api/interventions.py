@@ -1,3 +1,10 @@
+"""Intervention library and recommendation API router (``/api/v1/interventions``).
+
+All routes require ``get_current_active_user``. Includes CRUD endpoints and
+``POST /recommend``, which maps top SHAP features to intervention categories
+and filters activities by student age and grade level.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List

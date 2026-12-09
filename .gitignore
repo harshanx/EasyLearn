@@ -17,6 +17,13 @@ env/
 # Environment variables & secrets
 .env
 .env.*
+!.env.example
+!backend/.env.example
+
+# Downloaded SDK archives & datasets
+*.tar.xz
+*.tar.xz.*
+*.csv
 
 # Flutter & Dart build caches
 flutter_app/.dart_tool/

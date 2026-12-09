@@ -1,3 +1,10 @@
+"""Pydantic schemas for screening persistence and ML prediction requests.
+
+Includes a ``before`` field validator on :class:`ScreeningBase` that parses
+JSON-encoded SQLite ``Text`` columns (``features_data`` and
+``shap_explanation``) back into Python dictionaries when serializing ORM rows.
+"""
+
 import json
 from pydantic import BaseModel, field_validator
 from datetime import datetime

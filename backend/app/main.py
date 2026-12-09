@@ -1,3 +1,9 @@
+"""FastAPI application entrypoint for the EasyLearn screening platform.
+
+Mounts authentication, user, student, screening, and intervention routers
+under ``/api/v1`` and configures CORS middleware and health endpoints.
+"""
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api import users, students, screenings, auth, interventions

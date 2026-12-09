@@ -1,3 +1,9 @@
+"""SQLAlchemy database engine, session factory, and FastAPI dependency.
+
+Configured for local SQLite (``./learning_difficulty.db``) with
+``check_same_thread=False`` so FastAPI worker threads can share connections.
+"""
+
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -13,6 +19,7 @@ Base = declarative_base()
 
 
 def get_db():
+    """Yield a request-scoped SQLAlchemy session and close it on completion."""
     db = SessionLocal()
     try:
         yield db

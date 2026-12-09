@@ -1,3 +1,5 @@
+"""Pydantic request and response schemas for student profile CRUD."""
+
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional

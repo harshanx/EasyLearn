@@ -1,5 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Local session persistence for JWT bearer tokens and user metadata.
+///
+/// Stores `auth_token`, `user_id`, `username`, and `user_role` in
+/// `SharedPreferences`.
 class AuthService {
   static const String _tokenKey = 'auth_token';
   static const String _userIdKey = 'user_id';

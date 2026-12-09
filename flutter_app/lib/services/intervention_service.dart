@@ -1,6 +1,7 @@
 import 'api_service.dart';
 import 'api_config.dart';
 
+/// Client service for `/api/v1/interventions` library queries and SHAP recommendations.
 class InterventionService {
   final ApiService _apiService;
   

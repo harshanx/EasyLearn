@@ -1,3 +1,11 @@
+"""Runtime ML inference and SHAP explainability engine for EasyLearn.
+
+Loads the serialized ``XGBClassifier``, ``StandardScaler``, feature column
+list, and metadata from ``ml/models/*.joblib`` via a lazy singleton
+(``get_predictor``), computes multi-class probabilities, and extracts
+per-feature SHAP contributions using ``shap.TreeExplainer``.
+"""
+
 import joblib
 import numpy as np
 import pandas as pd

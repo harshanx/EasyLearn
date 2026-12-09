@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Apple HIG "Quiet Monochrome" design tokens and Material 3 theme builder.
+///
+/// Implements the palette, typography (`Manrope` headlines + `Hanken Grotesk`
+/// body), hairline card borders, pill buttons, and monochrome risk badges
+/// specified in `stitch_monochrome_hig_design_system`.
 class AppTheme {
   // Apple Monochrome Design Tokens
   static const Color pitchBlack = Color(0xFF0A0A0A);

@@ -1,3 +1,13 @@
+"""Offline training pipeline for the EasyLearn XGBoost screening classifier.
+
+Reads the WALS Neurodivergent Learner CSV dataset, deterministically maps
+``neurodivergence_type`` and ``primary_challenge`` plus demographic and UI
+preference columns into 12 numeric features and 4 risk classes
+(``0=None``, ``1=Mild``, ``2=Moderate``, ``3=Elevated``), scales features with
+``StandardScaler``, evaluates 5-fold stratified cross-validation, and saves
+versioned ``.joblib`` artifacts under ``ml/models/``.
+"""
+
 import pandas as pd  # type: ignore # pyright: ignore
 import numpy as np  # type: ignore # pyright: ignore
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score  # type: ignore # pyright: ignore

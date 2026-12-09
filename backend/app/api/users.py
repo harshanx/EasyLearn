@@ -1,3 +1,9 @@
+"""User management API router (``/api/v1/users``).
+
+Provides CRUD endpoints for platform accounts with bcrypt password hashing.
+Note: these endpoints currently do not enforce JWT auth dependencies.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -26,8 +32,7 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
             detail="Email already registered"
         )
     
-    # In production, hash the password here using passlib
-    # For now, storing plain text (Phase 2 - will be enhanced in later phases)
+    # Hash the user password with bcrypt before storing
     from passlib.context import CryptContext
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     hashed_password = pwd_context.hash(user.password)

@@ -1,3 +1,9 @@
+"""Authentication API router (``/api/v1/auth``).
+
+Exposes OAuth2 password-flow login (returning an HS256 JWT bearer token
+plus serialized user metadata) and a ``/me`` profile endpoint.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session

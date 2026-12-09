@@ -1,7 +1,13 @@
+"""Seed the ``interventions`` table with initial clinical/learning activities.
+
+Run from ``backend/`` with ``python seed_interventions.py`` after ``init_db.py``.
+"""
+
 from app.database import SessionLocal
 from app.models.intervention import Intervention, InterventionCategory, InterventionDifficulty
 
 def seed_interventions():
+    """Insert 13 starter intervention activities across 6 cognitive domains."""
     db = SessionLocal()
     
     interventions = [

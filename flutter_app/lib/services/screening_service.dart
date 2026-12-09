@@ -1,6 +1,7 @@
 import 'api_service.dart';
 import 'api_config.dart';
 
+/// Client service for `/api/v1/screenings` records and ML prediction calls.
 class ScreeningService {
   final ApiService _apiService;
   

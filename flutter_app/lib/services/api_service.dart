@@ -3,6 +3,11 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'auth_service.dart';
 
+/// Low-level HTTP client wrapper over `package:http` with JWT header injection.
+///
+/// Automatically attaches the stored bearer token from [AuthService] when
+/// `requireAuth` is `true` and enforces [ApiConfig.timeoutDuration].
+/// Note: [_handleResponse] expects JSON object responses (`Map<String, dynamic>`).
 class ApiService {
   final http.Client _client;
   final AuthService _authService;

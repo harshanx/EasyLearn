@@ -1,6 +1,7 @@
 import 'api_service.dart';
 import 'api_config.dart';
 
+/// Client service for `/api/v1/students` profile CRUD and external-ID lookup.
 class StudentService {
   final ApiService _apiService;
   

@@ -1,3 +1,9 @@
+"""Student profile API router (``/api/v1/students``).
+
+All routes require an authenticated active user via ``get_current_active_user``.
+Supports lookup by both internal database ID and external ``student_id``.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List

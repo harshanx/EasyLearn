@@ -2,6 +2,7 @@ import 'api_service.dart';
 import 'api_config.dart';
 import 'auth_service.dart';
 
+/// Client service for `/api/v1/users` CRUD and `/api/v1/auth/login` JWT auth.
 class UserService {
   final ApiService _apiService;
   final AuthService _authService;

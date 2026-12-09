@@ -1,3 +1,10 @@
+"""Screening assessment and ML prediction API router (``/api/v1/screenings``).
+
+Handles manual screening record creation, live XGBoost + SHAP inference via
+``POST /predict`` (with a random mock fallback if trained ``.joblib``
+artifacts are absent), and screening history queries.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -36,6 +43,14 @@ def create_screening(screening: ScreeningCreate, db: Session = Depends(get_db)):
 
 @router.post("/predict", response_model=ScreeningResponse)
 def predict_screening(request: ScreeningRequest, db: Session = Depends(get_db)):
+    """Run ML risk prediction and SHAP explanation for a student questionnaire.
+
+    Looks up the target student by external ``student_id``, runs
+    :func:`ml.predictor.get_predictor` when trained ``.joblib`` artifacts are
+    available (falling back to simulated scores otherwise), persists the
+    ``Screening`` row, and returns transient ``top_features`` and
+    ``class_probabilities`` alongside the saved record.
+    """
     # Find student by external student_id
     from app.models.student import Student
     student = db.query(Student).filter(Student.student_id == request.student_id).first()

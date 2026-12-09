@@ -1,3 +1,5 @@
+"""Pydantic schemas for intervention CRUD and SHAP-based recommendations."""
+
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional, List
