@@ -71,10 +71,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _completeFirebaseSignIn({String? fallbackDisplayName}) async {
-    final requestedRole = _isRegisterMode ? 'teacher' : _selectedLoginRole;
     final syncedUser = await _userService.syncFirebaseSession(
       fallbackDisplayName: fallbackDisplayName,
-      requestedRole: requestedRole,
+      requestedRole: _selectedLoginRole,
     );
     final role = (syncedUser['effective_role'] ??
             syncedUser['role'] ??
@@ -313,7 +312,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   else
                     Center(
                       child: Text(
-                        'Create Teacher Account',
+                        _selectedLoginRole == 'teacher'
+                            ? 'Create Teacher Account'
+                            : 'Create Parent Account',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -485,7 +486,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Text(
                           _isRegisterMode
                               ? 'Already have an account? Sign In'
-                              : 'No account? Create one as Teacher',
+                              : (_selectedLoginRole == 'teacher'
+                                  ? 'No account? Create one as Teacher'
+                                  : 'No account? Create one as Parent'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
