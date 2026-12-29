@@ -32,6 +32,12 @@ def ensure_runtime_schema(target_engine=None) -> None:
                     text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_firebase_uid ON users (firebase_uid)")
                 )
 
+    if "students" in table_names:
+        stu_cols = {col["name"] for col in inspector.get_columns("students")}
+        if "division" not in stu_cols:
+            with active_engine.begin() as conn:
+                conn.execute(text("ALTER TABLE students ADD COLUMN division VARCHAR"))
+
     if "observation_sessions" in table_names:
         obs_cols = {col["name"] for col in inspector.get_columns("observation_sessions")}
         with active_engine.begin() as conn:

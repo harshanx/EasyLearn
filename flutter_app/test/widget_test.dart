@@ -117,11 +117,11 @@ void main() {
     expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-');
   });
 
-  testWidgets('Mobile app blocks admin/teacher roles and opens LoginScreen on stale admin role', (WidgetTester tester) async {
+  testWidgets('Mobile app allows teacher/parent roles and blocks admin/student', (WidgetTester tester) async {
+    expect(LoginScreen.isMobileAllowedRole('teacher'), isTrue);
     expect(LoginScreen.isMobileAllowedRole('parent'), isTrue);
-    expect(LoginScreen.isMobileAllowedRole('student'), isTrue);
     expect(LoginScreen.isMobileAllowedRole('admin'), isFalse);
-    expect(LoginScreen.isMobileAllowedRole('teacher'), isFalse);
+    expect(LoginScreen.isMobileAllowedRole('student'), isFalse);
 
     SharedPreferences.setMockInitialValues({'loggedInRole': 'admin'});
     final prefs = await SharedPreferences.getInstance();
@@ -137,6 +137,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('EasyLearn'), findsOneWidget);
-    expect(find.textContaining('Student & Parent'), findsWidgets);
+    expect(find.textContaining('Teacher & Parent'), findsWidgets);
   });
 }

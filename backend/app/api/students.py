@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.database import get_db
-from app.models.student import Student
+from app.models.student import Student, StudentParent
 from app.models.user import User, UserRole
 from app.schemas.student import StudentCreate, StudentResponse, StudentUpdate
 from app.auth import can_access_student, get_current_active_user, require_roles
@@ -21,11 +22,11 @@ def create_student(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    # Only Admin, Teacher, or Parent can enroll students
-    if current_user.role not in [UserRole.ADMIN, UserRole.TEACHER, UserRole.PARENT]:
+    # Only Admin or Teacher can enroll students
+    if current_user.role not in [UserRole.ADMIN, UserRole.TEACHER]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to register students."
+            detail="Only teachers or admins can register students."
         )
 
     # Check if student_id already exists
@@ -39,11 +40,7 @@ def create_student(
     parent_id = student.parent_id
     teacher_id = student.teacher_id
 
-    # If created by a parent, link parent_id to current_user
-    if current_user.role == UserRole.PARENT:
-        parent_id = current_user.id
-    # If created by a teacher, link teacher_id to current_user
-    elif current_user.role == UserRole.TEACHER and not teacher_id:
+    if current_user.role == UserRole.TEACHER and not teacher_id:
         teacher_id = current_user.id
 
     db_student = Student(
@@ -51,12 +48,30 @@ def create_student(
         full_name=student.full_name,
         age=student.age,
         grade=student.grade,
+        division=student.division,
         school=student.school,
         parent_id=parent_id,
         teacher_id=teacher_id,
     )
 
     db.add(db_student)
+    db.flush()
+
+    for p in student.parents:
+        p_email = p.parent_email.strip().lower()
+        existing_parent = db.query(User).filter(func.lower(User.email) == p_email).first()
+        linked_uid = existing_parent.id if existing_parent else None
+        if db_student.parent_id is None and linked_uid is not None:
+            db_student.parent_id = linked_uid
+        db.add(
+            StudentParent(
+                student_id=db_student.id,
+                parent_user_id=linked_uid,
+                parent_name=p.parent_name.strip(),
+                parent_email=p_email,
+            )
+        )
+
     db.commit()
     db.refresh(db_student)
     return db_student
@@ -77,8 +92,19 @@ def get_students(
         # Teachers see only students explicitly assigned to them
         query = query.filter(Student.teacher_id == current_user.id)
     elif current_user.role == UserRole.PARENT:
-        # Parents see only their own children
-        query = query.filter(Student.parent_id == current_user.id)
+        # Parents see children linked by parent_id or matching parent email
+        parent_email = (current_user.email or "").strip().lower()
+        query = query.filter(
+            or_(
+                Student.parent_id == current_user.id,
+                Student.parent_links.any(
+                    or_(
+                        StudentParent.parent_user_id == current_user.id,
+                        func.lower(StudentParent.parent_email) == parent_email,
+                    )
+                ),
+            )
+        )
     elif current_user.role == UserRole.STUDENT:
         # Students see only their own record
         query = query.filter(Student.student_id == current_user.username)

@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from typing import List
 import json
 from app.database import get_db
 from app.models.screening import Screening
-from app.models.student import Student
+from app.models.student import Student, StudentParent
 from app.models.user import User, UserRole
 from app.schemas.screening import ScreeningCreate, ScreeningResponse, ScreeningRequest
 from app.auth import can_access_student, get_current_active_user
@@ -146,7 +147,18 @@ def get_screenings(
     elif current_user.role == UserRole.TEACHER:
         query = query.filter(Student.teacher_id == current_user.id)
     elif current_user.role == UserRole.PARENT:
-        query = query.filter(Student.parent_id == current_user.id)
+        parent_email = (current_user.email or "").strip().lower()
+        query = query.filter(
+            or_(
+                Student.parent_id == current_user.id,
+                Student.parent_links.any(
+                    or_(
+                        StudentParent.parent_user_id == current_user.id,
+                        func.lower(StudentParent.parent_email) == parent_email,
+                    )
+                ),
+            )
+        )
     elif current_user.role == UserRole.STUDENT:
         query = query.filter(Student.student_id == current_user.username)
     else:

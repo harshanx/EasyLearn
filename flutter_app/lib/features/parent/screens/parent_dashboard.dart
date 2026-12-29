@@ -164,84 +164,6 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     return entries.take(3).map((e) => e.key).toList();
   }
 
-  Future<void> _openAddChildDialog() async {
-    final idCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final ageCtrl = TextEditingController(text: '8');
-    final gradeCtrl = TextEditingController(text: '3');
-
-    final added = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Add Child Profile'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: idCtrl,
-                decoration: const InputDecoration(labelText: 'Student ID (e.g. STU101)'),
-              ),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Child Full Name'),
-              ),
-              TextField(
-                controller: ageCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Age (years)'),
-              ),
-              TextField(
-                controller: gradeCtrl,
-                decoration: const InputDecoration(labelText: 'Grade / Class'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final sid = idCtrl.text.trim();
-              final name = nameCtrl.text.trim();
-              if (sid.isEmpty || name.isEmpty) return;
-              try {
-                final userId = await _authService.getUserId();
-                await _studentService.createStudent(
-                  studentId: sid,
-                  fullName: name,
-                  parentId: userId,
-                  age: int.tryParse(ageCtrl.text.trim()),
-                  grade: gradeCtrl.text.trim().isEmpty ? null : gradeCtrl.text.trim(),
-                );
-                if (dialogCtx.mounted) Navigator.pop(dialogCtx, true);
-              } catch (e) {
-                if (dialogCtx.mounted) {
-                  ScaffoldMessenger.of(dialogCtx).showSnackBar(
-                    SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-                  );
-                }
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-
-    idCtrl.dispose();
-    nameCtrl.dispose();
-    ageCtrl.dispose();
-    gradeCtrl.dispose();
-
-    if (added == true) {
-      await _loadChildren();
-    }
-  }
-
   Future<void> _openConsentAndReportsDialog(Map<String, dynamic> child) async {
     final childId = child['id'];
     List<dynamic> consents = [];
@@ -484,36 +406,13 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                 border: Border.all(color: border, width: 0.5),
               ),
               child: Text(
-                'No child profiles added yet. Add your child below to run a screening.',
+                'No child profiles linked to your email yet. Ask your child\'s teacher to add your email when enrolling the student.',
                 style: TextStyle(fontSize: 13, color: textMuted),
               ),
             )
           else
             ..._children.map((child) =>
                 _buildChildCard(child, surface, fg, border, textMuted, isDark)),
-
-          const SizedBox(height: 16),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            color: surface,
-            borderRadius: BorderRadius.circular(22),
-            onPressed: _openAddChildDialog,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(CupertinoIcons.add, color: fg, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  'Add Child Profile',
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );

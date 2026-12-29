@@ -9,16 +9,16 @@ import '../../../providers/settings_provider.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/user_service.dart';
 import '../../parent/screens/parent_dashboard.dart';
-import '../../student/screens/student_dashboard.dart';
+import '../../teacher/screens/teacher_dashboard.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
-  /// Mobile app restricts login strictly to Student and Parent roles;
-  /// Admin and Teacher workflows live on the separate web portal.
+  /// Mobile app restricts login strictly to Teacher and Parent roles;
+  /// Admin workflows live on the separate web portal.
   static bool isMobileAllowedRole(String role) {
     final normalized = role.trim().toLowerCase();
-    return normalized == 'parent' || normalized == 'student';
+    return normalized == 'teacher' || normalized == 'parent';
   }
 
   @override
@@ -60,8 +60,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     ref.read(settingsProvider.notifier).setLoggedInRole(normalized);
 
-    final Widget destination = normalized == 'student'
-        ? const StudentDashboard()
+    final Widget destination = normalized == 'teacher'
+        ? const TeacherDashboard()
         : const ParentDashboard();
 
     Navigator.of(context).pushReplacement(
@@ -84,7 +84,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref.read(settingsProvider.notifier).setLoggedInRole(null);
       if (!mounted) return;
       _showMessage(
-        'Admin and staff accounts must sign in via the web portal. This app supports Student and Parent login only.',
+        'This app supports Teacher and Parent accounts only. Please use the web portal for Admin access.',
       );
       return;
     }
@@ -238,7 +238,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 6),
                   Center(
                     child: Text(
-                      'Student & Parent Learning Screening Companion',
+                      'Teacher & Parent Learning Screening App',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
@@ -466,7 +466,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       Text(
-                        'Student & Parent login only • Admin via web',
+                        'Teacher & Parent login only • Admin via web',
                         style: TextStyle(
                           fontSize: 12,
                           color: textSubtle,

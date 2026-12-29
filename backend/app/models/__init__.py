@@ -1,5 +1,5 @@
 from app.models.user import User, UserRole
-from app.models.student import Student
+from app.models.student import Student, StudentParent
 from app.models.screening import Screening
 from app.models.intervention import Intervention
 from app.models.observation import (
@@ -15,6 +15,7 @@ __all__ = [
     "User",
     "UserRole",
     "Student",
+    "StudentParent",
     "Screening",
     "Intervention",
     "ObservationSession",

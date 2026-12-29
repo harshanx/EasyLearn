@@ -257,6 +257,64 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertIn("benchmark_results", info)
         self.assertIn("XGBoostClassifier", info["benchmark_results"])
 
+    @patch("app.auth.google_id_token.verify_firebase_token")
+    def test_teacher_adds_student_with_two_parents_and_both_parents_see_child(self, mock_verify):
+        create_resp = self.client.post(
+            "/api/v1/students/",
+            json={
+                "student_id": "STU_DIV_A1",
+                "full_name": "Kiran Rao",
+                "age": 9,
+                "grade": "4",
+                "division": "A",
+                "school": "Sunrise Public School",
+                "parents": [
+                    {"parent_name": "Meera Rao", "parent_email": "meera.rao@example.com"},
+                    {"parent_name": "Suresh Rao", "parent_email": "suresh.rao@example.com"},
+                ],
+            },
+        )
+        self.assertEqual(create_resp.status_code, 201, create_resp.text)
+        created = create_resp.json()
+        self.assertEqual(created["division"], "A")
+        self.assertEqual(len(created["parents"]), 2)
+
+        # Parent 2 logs in via Firebase with matching email -> auto-links and sees child
+        mock_verify.return_value = {
+            "iss": "https://securetoken.google.com/easy-learn-d0d2a",
+            "sub": "fb_uid_dad_999",
+            "user_id": "fb_uid_dad_999",
+            "email": "suresh.rao@example.com",
+            "name": "Suresh Rao",
+        }
+        app.dependency_overrides.pop(get_current_active_user, None)
+        try:
+            fb_resp = self.client.post(
+                "/api/v1/auth/firebase",
+                headers={"Authorization": "Bearer header.payload.signature"},
+            )
+            self.assertEqual(fb_resp.status_code, 200)
+            parent_user_id = fb_resp.json()["user"]["id"]
+
+            with self.TestingSessionLocal() as db:
+                parent_user = db.get(User, parent_user_id)
+                app.dependency_overrides[get_current_active_user] = lambda: parent_user
+
+                # Parent sees linked child
+                list_resp = self.client.get("/api/v1/students/")
+                self.assertEqual(list_resp.status_code, 200)
+                ids = [s["student_id"] for s in list_resp.json()]
+                self.assertIn("STU_DIV_A1", ids)
+
+                # Parent cannot create a new student (Teacher/Admin only)
+                denied = self.client.post(
+                    "/api/v1/students/",
+                    json={"student_id": "STU_DENIED", "full_name": "Blocked"},
+                )
+                self.assertEqual(denied.status_code, 403)
+        finally:
+            app.dependency_overrides[get_current_active_user] = mock_get_current_user
+
 
 if __name__ == '__main__':
     unittest.main()

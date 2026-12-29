@@ -14,7 +14,9 @@ class StudentService {
     int? teacherId,
     int? age,
     String? grade,
+    String? division,
     String? school,
+    List<Map<String, String>> parents = const [],
   }) async {
     return await _apiService.post(
       ApiConfig.studentsEndpoint,
@@ -25,7 +27,9 @@ class StudentService {
         'teacher_id': teacherId,
         'age': age,
         'grade': grade,
+        'division': division,
         'school': school,
+        if (parents.isNotEmpty) 'parents': parents,
       },
     ) as Map<String, dynamic>;
   }

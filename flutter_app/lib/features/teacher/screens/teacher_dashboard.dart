@@ -24,6 +24,9 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
   final _searchController = TextEditingController();
 
   String _selectedFilter = 'all';
+  String? _selectedSchool;
+  String? _selectedGrade;
+  String? _selectedDivision;
   String _searchQuery = '';
   bool _isLoading = true;
   String? _error;
@@ -108,40 +111,73 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
   }
 
   Future<void> _openAddStudentDialog() async {
-    final idCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final ageCtrl = TextEditingController(text: '9');
-    final gradeCtrl = TextEditingController(text: '4');
-    final schoolCtrl = TextEditingController();
+    final schoolCtrl = TextEditingController(text: _selectedSchool ?? '');
+    final gradeCtrl = TextEditingController(text: _selectedGrade ?? '4');
+    final divisionCtrl = TextEditingController(text: _selectedDivision ?? 'A');
+    final p1NameCtrl = TextEditingController();
+    final p1EmailCtrl = TextEditingController();
+    final p2NameCtrl = TextEditingController();
+    final p2EmailCtrl = TextEditingController();
 
     final created = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Assign Student'),
+        title: const Text('Enroll Student'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: idCtrl,
-                decoration: const InputDecoration(labelText: 'Student ID (e.g. STU004)'),
-              ),
-              TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name'),
+                decoration: const InputDecoration(labelText: 'Student Name *'),
               ),
               TextField(
                 controller: ageCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Age'),
-              ),
-              TextField(
-                controller: gradeCtrl,
-                decoration: const InputDecoration(labelText: 'Class / Grade'),
+                decoration: const InputDecoration(labelText: 'Age *'),
               ),
               TextField(
                 controller: schoolCtrl,
-                decoration: const InputDecoration(labelText: 'School (optional)'),
+                decoration: const InputDecoration(labelText: 'School *'),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: gradeCtrl,
+                      decoration: const InputDecoration(labelText: 'Class *'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: divisionCtrl,
+                      decoration: const InputDecoration(labelText: 'Division *'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: p1NameCtrl,
+                decoration: const InputDecoration(labelText: 'Parent 1 Name *'),
+              ),
+              TextField(
+                controller: p1EmailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Parent 1 Email *'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: p2NameCtrl,
+                decoration: const InputDecoration(labelText: 'Parent 2 Name (optional)'),
+              ),
+              TextField(
+                controller: p2EmailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Parent 2 Email (optional)'),
               ),
             ],
           ),
@@ -153,16 +189,36 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
           ),
           FilledButton(
             onPressed: () async {
-              final sid = idCtrl.text.trim();
               final name = nameCtrl.text.trim();
-              if (sid.isEmpty || name.isEmpty) return;
+              final school = schoolCtrl.text.trim();
+              final grade = gradeCtrl.text.trim();
+              final division = divisionCtrl.text.trim();
+              final p1Name = p1NameCtrl.text.trim();
+              final p1Email = p1EmailCtrl.text.trim();
+              if (name.isEmpty || school.isEmpty || grade.isEmpty || p1Name.isEmpty || p1Email.isEmpty) {
+                ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                  const SnackBar(content: Text('Enter student name, school, class, and Parent 1 name/email.')),
+                );
+                return;
+              }
+              final parents = <Map<String, String>>[
+                {'parent_name': p1Name, 'parent_email': p1Email},
+              ];
+              final p2Name = p2NameCtrl.text.trim();
+              final p2Email = p2EmailCtrl.text.trim();
+              if (p2Name.isNotEmpty && p2Email.isNotEmpty) {
+                parents.add({'parent_name': p2Name, 'parent_email': p2Email});
+              }
+              final generatedId = 'STU${DateTime.now().millisecondsSinceEpoch % 1000000}';
               try {
                 await _studentService.createStudent(
-                  studentId: sid,
+                  studentId: generatedId,
                   fullName: name,
                   age: int.tryParse(ageCtrl.text.trim()),
-                  grade: gradeCtrl.text.trim().isEmpty ? null : gradeCtrl.text.trim(),
-                  school: schoolCtrl.text.trim().isEmpty ? null : schoolCtrl.text.trim(),
+                  grade: grade,
+                  division: division.isEmpty ? null : division,
+                  school: school,
+                  parents: parents,
                 );
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx, true);
               } catch (e) {
@@ -179,11 +235,15 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
       ),
     );
 
-    idCtrl.dispose();
     nameCtrl.dispose();
     ageCtrl.dispose();
-    gradeCtrl.dispose();
     schoolCtrl.dispose();
+    gradeCtrl.dispose();
+    divisionCtrl.dispose();
+    p1NameCtrl.dispose();
+    p1EmailCtrl.dispose();
+    p2NameCtrl.dispose();
+    p2EmailCtrl.dispose();
 
     if (created == true) {
       await _loadDashboardData();
@@ -217,12 +277,44 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
     final moderateCount = _students.where((s) => s['category'] == 'moderate').length;
     final pendingCount = _students.where((s) => s['category'] == 'pending').length;
 
+    final schools = _students
+        .map((s) => (s['school'] ?? '').toString().trim())
+        .where((v) => v.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final classes = _students
+        .where((s) => _selectedSchool == null || (s['school'] ?? '').toString().trim() == _selectedSchool)
+        .map((s) => (s['grade'] ?? '').toString().trim())
+        .where((v) => v.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final divisions = _students
+        .where((s) =>
+            (_selectedSchool == null || (s['school'] ?? '').toString().trim() == _selectedSchool) &&
+            (_selectedGrade == null || (s['grade'] ?? '').toString().trim() == _selectedGrade))
+        .map((s) => (s['division'] ?? '').toString().trim())
+        .where((v) => v.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
     final filteredList = _students.where((student) {
       final name = (student['full_name'] ?? '').toString().toLowerCase();
       final extId = (student['student_id'] ?? '').toString().toLowerCase();
       final matchesSearch = name.contains(_searchQuery.toLowerCase()) ||
           extId.contains(_searchQuery.toLowerCase());
       if (!matchesSearch) return false;
+      if (_selectedSchool != null && (student['school'] ?? '').toString().trim() != _selectedSchool) {
+        return false;
+      }
+      if (_selectedGrade != null && (student['grade'] ?? '').toString().trim() != _selectedGrade) {
+        return false;
+      }
+      if (_selectedDivision != null && (student['division'] ?? '').toString().trim() != _selectedDivision) {
+        return false;
+      }
       if (_selectedFilter == 'all') return true;
       return student['category'] == _selectedFilter;
     }).toList();
@@ -384,6 +476,47 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  DropdownButton<String?>(
+                    value: _selectedSchool,
+                    hint: const Text('1. School'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All Schools')),
+                      ...schools.map((s) => DropdownMenuItem<String?>(value: s, child: Text(s))),
+                    ],
+                    onChanged: (val) => setState(() {
+                      _selectedSchool = val;
+                      _selectedGrade = null;
+                      _selectedDivision = null;
+                    }),
+                  ),
+                  DropdownButton<String?>(
+                    value: _selectedGrade,
+                    hint: const Text('2. Class'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All Classes')),
+                      ...classes.map((c) => DropdownMenuItem<String?>(value: c, child: Text('Class $c'))),
+                    ],
+                    onChanged: (val) => setState(() {
+                      _selectedGrade = val;
+                      _selectedDivision = null;
+                    }),
+                  ),
+                  DropdownButton<String?>(
+                    value: _selectedDivision,
+                    hint: const Text('3. Division'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All Divisions')),
+                      ...divisions.map((d) => DropdownMenuItem<String?>(value: d, child: Text('Div $d'))),
+                    ],
+                    onChanged: (val) => setState(() => _selectedDivision = val),
+                  ),
+                ],
+              ),
               const SizedBox(height: 24),
 
               Text(
@@ -506,7 +639,7 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
-                                            '${student['student_id']} • Gr ${student['grade'] ?? '-'}',
+                                            '${student['school'] ?? 'School'} • Cl ${student['grade'] ?? '-'}${student['division'] != null ? ' • Div ${student['division']}' : ''}',
                                             style: TextStyle(
                                               fontSize: 11,
                                               color: textMuted,

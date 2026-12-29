@@ -10,7 +10,7 @@ import 'firebase_options.dart';
 import 'providers/settings_provider.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/parent/screens/parent_dashboard.dart';
-import 'features/student/screens/student_dashboard.dart';
+import 'features/teacher/screens/teacher_dashboard.dart';
 import 'features/settings/screens/settings_screen.dart';
 
 void main() async {
@@ -45,8 +45,8 @@ class MyApp extends ConsumerWidget {
     Widget initialScreen;
     if (settings.loggedInRole == 'parent') {
       initialScreen = const ParentDashboard();
-    } else if (settings.loggedInRole == 'student') {
-      initialScreen = const StudentDashboard();
+    } else if (settings.loggedInRole == 'teacher') {
+      initialScreen = const TeacherDashboard();
     } else {
       initialScreen = const LoginScreen();
     }
@@ -79,7 +79,7 @@ class MyApp extends ConsumerWidget {
       routes: {
         '/login': (context) => const LoginScreen(),
         '/parent-dashboard': (context) => const ParentDashboard(),
-        '/student-dashboard': (context) => const StudentDashboard(),
+        '/teacher-dashboard': (context) => const TeacherDashboard(),
         '/settings': (context) => const SettingsScreen(),
       },
     );

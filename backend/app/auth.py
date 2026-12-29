@@ -123,6 +123,30 @@ def _unique_username(db: Session, base: str) -> str:
     return candidate
 
 
+def link_parent_records_for_user(user: User, db: Session) -> None:
+    """Auto-link any StudentParent rows matching this user's email upon login."""
+    email = (user.email or "").strip().lower()
+    if not email:
+        return
+    from app.models.student import StudentParent
+
+    links = (
+        db.query(StudentParent)
+        .filter(
+            func.lower(StudentParent.parent_email) == email,
+            StudentParent.parent_user_id.is_(None),
+        )
+        .all()
+    )
+    if not links:
+        return
+    for link in links:
+        link.parent_user_id = user.id
+        if link.student is not None and link.student.parent_id is None:
+            link.student.parent_id = user.id
+    db.commit()
+
+
 def sync_firebase_user(claims: dict, db: Session) -> User:
     """Resolve or provision the SQL User record corresponding to a verified Firebase UID."""
     uid = claims.get("uid") or claims.get("user_id") or claims.get("sub")
@@ -152,6 +176,7 @@ def sync_firebase_user(claims: dict, db: Session) -> User:
             user.role = firestore_role
             db.commit()
             db.refresh(user)
+        link_parent_records_for_user(user, db)
         return user
 
     seed_base = email.split("@")[0] if email and "@" in email else f"fb_{uid[:8]}"
@@ -167,6 +192,7 @@ def sync_firebase_user(claims: dict, db: Session) -> User:
     db.add(user)
     db.commit()
     db.refresh(user)
+    link_parent_records_for_user(user, db)
     return user
 
 
@@ -278,7 +304,15 @@ def can_access_student(
     if user.role == UserRole.TEACHER:
         return student.teacher_id == user.id
     if allow_parent and user.role == UserRole.PARENT:
-        return student.parent_id == user.id
+        if student.parent_id == user.id:
+            return True
+        user_email = (user.email or "").strip().lower()
+        for link in getattr(student, "parent_links", []) or []:
+            if link.parent_user_id == user.id:
+                return True
+            if user_email and (link.parent_email or "").strip().lower() == user_email:
+                return True
+        return False
     if allow_student and user.role == UserRole.STUDENT:
         return student.student_id == user.username
     return False
