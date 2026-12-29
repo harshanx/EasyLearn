@@ -1,0 +1,183 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setlength{\parskip}{2pt}
+
+\usepackage{booktabs,tabularx,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+
+\definecolor{EasyBlue}{HTML}{176B87}
+\definecolor{EasyMint}{HTML}{64CCC5}
+\definecolor{EasyDark}{HTML}{183B4E}
+\setbeamercolor{structure}{fg=EasyBlue}
+\setbeamercolor{title}{fg=EasyDark}
+\setbeamercolor{block title}{bg=EasyBlue!12,fg=EasyDark}
+\setbeamercolor{block body}{bg=EasyBlue!4,fg=black}
+
+\title[EasyLearn | Phase II]{EasyLearn: AI-Based Early Learning Disability Screening System\\\small Phase II -- Interim Review 1, Step 1}
+\author{\small Vishnu Prakash P K (PKD23CS067) \and Fathimathul Asna V P (PKD23CS020)\\Harshan P V (PKD23CS023) \and Rinshifa K (PKD23CS052)}
+\institute{Department of Computer Science and Engineering\\Government Engineering College Palakkad\\Guide: Prof. Fathima S}
+\date{8th Semester | Review: Monday, 14 December 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \vspace{-3mm}
+  \begin{center}\small Phase II target completion: \textbf{31 March 2027}\end{center}
+\end{frame}
+
+\begin{frame}{Problem, users and boundaries}
+\begin{columns}[T,onlytextwidth]
+\column{.54\textwidth}
+\begin{block}{Problem}
+Early identification of learning difficulties is slow, specialist-dependent and costly. Parents and teachers often lack an accessible first-step screening aid; many ML tools provide predictions without understandable reasons or practical next steps.
+\end{block}
+\begin{block}{EasyLearn's role}
+An Android screening-support tool that combines a six-domain questionnaire, risk estimate, explanation and learning-activity suggestions. It is \textbf{not a clinical diagnosis} and does not replace a qualified professional.
+\end{block}
+\column{.43\textwidth}
+\textbf{Use cases}
+\begin{enumerate}\item Parent creates a child profile and completes a screening.
+\item Teacher screens a student and reviews an explained result.
+\item Parent/teacher reviews screening history and suggested activities.
+\item Administrator manages user roles and intervention library.
+\end{enumerate}
+\vspace{1mm}\footnotesize Out of scope this phase: diagnosis, iOS/web clients, offline capture, handwriting/speech/EEG analysis.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Phase I: design and initial model work}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{block}{Completed in Phase I}
+\begin{itemize}
+\item Literature review and problem definition.
+\item Requirements specification (SRS) and system design (SDD).
+\item Proposed architecture, workflows, database and interface designs.
+\item Dataset study and a basic initial machine-learning model implementation.
+\end{itemize}
+\end{block}
+\column{.49\textwidth}
+\begin{block}{Phase II focus}
+Implement and integrate the designed mobile app, backend, authentication, machine-learning pipeline, explanations and intervention recommendations. Then test, evaluate and deploy the complete system.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Proposed system architecture and workflow}
+\centering
+\begin{tikzpicture}[
+ box/.style={draw=EasyBlue,fill=EasyBlue!5,rounded corners,align=center,minimum height=13mm,text width=25mm,font=\scriptsize},
+ data/.style={draw=EasyMint!80!black,fill=EasyMint!12,rounded corners,align=center,minimum height=12mm,text width=30mm,font=\scriptsize},
+ arr/.style={-{Latex[length=2mm]},thick,draw=EasyBlue}]
+\node[box] (app) at (0,0) {Flutter Android app\\Parent / teacher / admin};
+\node[box] (auth) at (3.4,0) {Firebase Auth\\roles and identity};
+\node[box] (api) at (6.8,0) {FastAPI REST API\\secure requests};
+\node[box] (ml) at (10.2,0) {ML model + SHAP\\risk and explanation};
+\node[data] (db) at (6.8,-1.55) {SQL database\\profiles and screening history};
+\node[data] (rec) at (10.2,-1.55) {Recommendation module\\age- and grade-fit activities};
+\draw[arr] (app)--node[above,font=\tiny]{sign-in}(auth);
+\draw[arr] (auth)--node[above,font=\tiny]{verified token}(api);
+\draw[arr] (api)--node[above,font=\tiny]{six ratings}(ml);
+\draw[arr] (api)--(db);
+\draw[arr] (ml)--(rec);
+\end{tikzpicture}
+
+\vspace{3mm}
+\begin{block}{Development and deployment}
+GitHub for version control and team integration; Firebase for authentication; cloud hosting for the FastAPI service; Android app packaged for deployment.
+\end{block}
+\end{frame}
+
+\begin{frame}{Phase II objectives and measurable outcomes}
+\begin{enumerate}
+\item Integrate Flutter, FastAPI and Firebase; enforce role-based access and remove development bypasses.
+\item Compare candidate classifiers with 5-fold cross-validation and hold-out evaluation; report per-class precision, recall and F1, prioritising Moderate/Elevated recall.
+\item Validate SHAP output and add LIME as a comparison; retain plain-language, screening-only explanations.
+\item Complete recommendation workflow, multilingual UI and accessibility controls; conduct parent/teacher usability checks subject to access/consent.
+\item Deploy backend securely and deliver Android build, test evidence, final report and demonstration.
+\end{enumerate}
+\vspace{2mm}
+\begin{block}{Expected outcomes}
+Integrated Android application and backend; evaluated model with documented metrics; explainable screening results; tailored activity suggestions; tested and deployed project with final documentation.
+\end{block}
+\end{frame}
+
+\begin{frame}{Modules and team responsibility split}
+\scriptsize
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{25mm}|>{\raggedright\arraybackslash}p{39mm}|X|}
+\hline
+\textbf{Member} & \textbf{Module and tasks} & \textbf{Version control and deployment}\\
+\hline
+Vishnu Prakash P K & Machine-learning model implementation and evaluation & Maintain ML branch and model versions; integrate and deploy model with backend.\\
+\hline
+Fathimathul Asna V P & Flutter app screens, questionnaire and accessibility & Maintain app branch and UI versions; build and deploy Android app.\\
+\hline
+Harshan P V & FastAPI backend, authentication and database integration & Maintain backend/config branches; manage cloud deployment and releases.\\
+\hline
+Rinshifa K & Intervention recommendations, system testing and documentation & Maintain module/test branches; integrate and deploy with app/backend release.\\
+\hline
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Phase II time chart: 14 December 2026 -- 31 March 2027}
+\scriptsize
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{24mm}|X|>{\raggedright\arraybackslash}p{39mm}|}
+\hline
+\textbf{Dates} & \textbf{Planned work} & \textbf{Milestone}\\
+\hline
+14--20 Dec & Phase II planning, task allocation and codebase setup & Work plan agreed\\
+\hline
+21 Dec--3 Jan & Implement app foundation and backend APIs & App/backend skeleton\\
+\hline
+4--17 Jan & Integrate Firebase, profiles and screening questionnaire & User and screening flow\\
+\hline
+18--31 Jan & Implement and evaluate machine-learning models & Model evaluation results\\
+\hline
+1--14 Feb & Add explanations and intervention recommendations & Complete result workflow\\
+\hline
+15--28 Feb & Complete dashboards, language and accessibility features & Feature-complete build\\
+\hline
+1--14 Mar & Integration, security and functional testing; fix defects & Tested release candidate\\
+\hline
+15--21 Mar & Cloud deployment and final evaluation & Deployed system\\
+\hline
+22--31 Mar & Final report, presentation and demonstration preparation & Final submission and demo\\
+\hline
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{SDG mapping}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{43mm}|X|}
+\hline
+\textbf{SDG} & \textbf{Contribution of the Project}\\
+\hline
+\textbf{SDG 4 -- Quality Education} & Supports inclusive learning by helping identify students' learning support needs and suggesting tailored activities for parents and educators.\\[2mm]
+\hline
+\textbf{SDG 10 -- Reduced Inequalities} & Aims to reduce learning barriers by providing support for students who may need additional help. Multilingual options can also make the platform more accessible to families.\\
+\hline
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+\footnotesize
+\begin{thebibliography}{9}
+\bibitem{ahmed} Y. Ahmed, L. K. Chinn, C. L. Cheek, D. J. Francis, and E. L. Grigorenko, ``Identification and classification of learning disabilities using machine learning approaches: A meta-analysis,'' \emph{Mind, Brain, Educ.}, vol. 20, no. 3, Art. no. e70047, 2026, doi: 10.1111/mbe.70047.
+\bibitem{modak} S. Modak et al., ``An early detection of learning disabilities using machine learning: A comparative study of models, datasets, and diagnostic strategies,'' \emph{Measurement: Sensors}, vol. 39, Art. no. 101422, 2025.
+\bibitem{lundberg} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, pp. 4765--4774.
+\bibitem{chen} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2016, pp. 785--794.
+\bibitem{nasir} S. Nasir, R. A. Khan, and S. Bai, ``Ethical framework for harnessing the power of AI in healthcare and beyond,'' \emph{IEEE Access}, vol. 12, pp. 31014--31035, 2024.
+\bibitem{report} V. P. K. et al., ``EasyLearn: AI-Based Early Learning Disability Prediction System Using Machine Learning and Explainable AI,'' Phase I project report, Dept. of CSE, Government Engineering College Palakkad, Nov. 2026.
+\end{thebibliography}
+\end{frame}
+
+\end{document}

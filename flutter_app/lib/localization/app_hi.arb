@@ -64,5 +64,18 @@
   "privacyPolicy": "गोपनीयता नीति",
   "aboutProject": "इस परियोजना के बारे में",
   "offlineWarning": "स्क्रीनिंग सेवा से कनेक्ट करने में असमर्थ। कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
-  "demoModeActive": "डेमो मोड सक्रिय (सिम्युलेटेड डेटा का उपयोग हो रहा है)"
+  "demoModeActive": "डेमो मोड सक्रिय (सिम्युलेटेड डेटा का उपयोग हो रहा है)",
+  "signIn": "साइन इन",
+  "createParentAccount": "अभिभावक खाता बनाएं",
+  "continueText": "जारी रखें",
+  "continueWithGoogle": "Google से जारी रखें",
+  "forgotPassword": "पासवर्ड भूल गए?",
+  "socialCommunication": "सामाजिक संवाद",
+  "runScreeningModel": "स्क्रीनिंग मॉडल चलाएं",
+  "exportPdfReport": "PDF रिपोर्ट निर्यात करें",
+  "saveOrPrintPdf": "प्रिंट / PDF सहेजें",
+  "sharePdfFile": "PDF फ़ाइल साझा करें",
+  "explainabilityCompare": "तुलना",
+  "doneText": "पूर्ण",
+  "addStudent": "+ छात्र जोड़ें"
 }

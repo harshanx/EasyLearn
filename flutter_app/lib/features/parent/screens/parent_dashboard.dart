@@ -1,61 +1,335 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:learning_difficulty_screening/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../shared/widgets/risk_indicator.dart';
+import '../../../services/api_service.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/intervention_service.dart';
+import '../../../services/screening_service.dart';
+import '../../../services/student_service.dart';
+import '../../../shared/widgets/clinical_widgets.dart';
 import '../../screening/screens/screening_questionnaire_screen.dart';
+import '../../screening/screens/screening_result_screen.dart';
 
 class ParentDashboard extends ConsumerStatefulWidget {
-  const ParentDashboard({Key? key}) : super(key: key);
+  const ParentDashboard({super.key});
 
   @override
   ConsumerState<ParentDashboard> createState() => _ParentDashboardState();
 }
 
 class _ParentDashboardState extends ConsumerState<ParentDashboard> {
-  String? _selectedChildId;
+  final _studentService = StudentService();
+  final _screeningService = ScreeningService();
+  final _interventionService = InterventionService();
+  final _apiService = ApiService();
+  final _authService = AuthService();
 
-  final List<Map<String, dynamic>> _children = [
-    {
-      'id': 'C001',
-      'name': 'Alex',
-      'grade': 'Grade 5',
-      'risk': 0.82,
-      'factors': [
-        {'area': 'Reading', 'impact': 'High'},
-        {'area': 'Memory', 'impact': 'Moderate'},
-        {'area': 'Writing', 'impact': 'Moderate'},
-      ],
-      'activities': [
-        {'title': 'Guided Reading Practice', 'category': 'Reading', 'status': 'Started', 'progress': 0.6},
-        {'title': 'Short-Term Memory Match', 'category': 'Memory', 'status': 'Completed', 'progress': 1.0},
-        {'title': 'Structured Sentence Cards', 'category': 'Writing', 'status': 'Not Started', 'progress': 0.0},
-      ]
-    },
-    {
-      'id': 'C002',
-      'name': 'Rahul',
-      'grade': 'Grade 2',
-      'risk': 0.22,
-      'factors': [
-        {'area': 'Attention', 'impact': 'Low'},
-      ],
-      'activities': [
-        {'title': 'Visual Attention Focus', 'category': 'Attention', 'status': 'Completed', 'progress': 1.0},
-      ]
+  bool _isLoading = true;
+  bool _isDetailLoading = false;
+  String? _error;
+
+  List<Map<String, dynamic>> _children = [];
+  Map<int, Map<String, dynamic>> _latestScreeningByChildId = {};
+  int? _selectedChildDbId;
+  List<Map<String, dynamic>> _selectedChildScreenings = [];
+  List<Map<String, dynamic>> _selectedChildActivities = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChildren();
+  }
+
+  @override
+  void dispose() {
+    _apiService.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadChildren() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final students = await _studentService.getStudents();
+      final screenings = await _screeningService.getScreenings();
+      final latestMap = <int, Map<String, dynamic>>{};
+      for (final sc in screenings) {
+        final sid = sc['student_id'];
+        if (sid is int) {
+          final existing = latestMap[sid];
+          if (existing == null || ((sc['id'] as int? ?? 0) > (existing['id'] as int? ?? 0))) {
+            latestMap[sid] = sc;
+          }
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _children = students;
+          _latestScreeningByChildId = latestMap;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _isLoading = false;
+        });
+      }
     }
-  ];
+  }
 
-  void _logout() {
-    ref.read(settingsProvider.notifier).setLoggedInRole(null);
-    Navigator.pushReplacementNamed(context, '/login');
+  Future<void> _selectChild(Map<String, dynamic> child) async {
+    final childDbId = child['id'] as int;
+    setState(() {
+      _selectedChildDbId = childDbId;
+      _isDetailLoading = true;
+      _selectedChildScreenings = [];
+      _selectedChildActivities = [];
+    });
+
+    try {
+      final screenings = await _screeningService.getStudentScreenings(childDbId);
+      screenings.sort((a, b) => ((b['id'] as int?) ?? 0).compareTo((a['id'] as int?) ?? 0));
+
+      List<Map<String, dynamic>> activities = [];
+      if (screenings.isNotEmpty) {
+        final latest = screenings.first;
+        final topFeatures = _extractTopFeatures(latest);
+        if (topFeatures.isNotEmpty) {
+          final recs = await _interventionService.getRecommendations(
+            studentId: child['student_id']?.toString(),
+            topFeatures: topFeatures,
+            riskLevel: (latest['risk_level'] ?? 'Moderate').toString(),
+          );
+          final list = (recs['recommendations'] as List?) ?? [];
+          activities = list
+              .map((item) => Map<String, dynamic>.from(
+                  (item is Map && item['intervention'] is Map)
+                      ? item['intervention'] as Map
+                      : item as Map))
+              .toList();
+        }
+      }
+
+      if (activities.isEmpty) {
+        activities = (await _interventionService.getInterventions()).take(3).toList();
+      }
+
+      if (mounted) {
+        setState(() {
+          _selectedChildScreenings = screenings;
+          _selectedChildActivities = activities;
+          _isDetailLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isDetailLoading = false);
+    }
+  }
+
+  List<String> _extractTopFeatures(Map<String, dynamic> screening) {
+    final raw = screening['shap_explanation'];
+    Map<String, dynamic> map = {};
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        map = json.decode(raw) as Map<String, dynamic>;
+      } catch (_) {}
+    } else if (raw is Map<String, dynamic>) {
+      map = raw;
+    }
+
+    const core = {
+      'reading_difficulty',
+      'writing_difficulty',
+      'math_difficulty',
+      'attention_difficulty',
+      'memory_difficulty',
+      'social_difficulty',
+    };
+
+    final entries = map.entries
+        .where((e) => core.contains(e.key) && e.value is num)
+        .toList()
+      ..sort((a, b) =>
+          (b.value as num).abs().compareTo((a.value as num).abs()));
+    return entries.take(3).map((e) => e.key).toList();
+  }
+
+  Future<void> _openAddChildDialog() async {
+    final idCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final ageCtrl = TextEditingController(text: '8');
+    final gradeCtrl = TextEditingController(text: '3');
+
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Add Child Profile'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: idCtrl,
+                decoration: const InputDecoration(labelText: 'Student ID (e.g. STU101)'),
+              ),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Child Full Name'),
+              ),
+              TextField(
+                controller: ageCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Age (years)'),
+              ),
+              TextField(
+                controller: gradeCtrl,
+                decoration: const InputDecoration(labelText: 'Grade / Class'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final sid = idCtrl.text.trim();
+              final name = nameCtrl.text.trim();
+              if (sid.isEmpty || name.isEmpty) return;
+              try {
+                final userId = await _authService.getUserId();
+                await _studentService.createStudent(
+                  studentId: sid,
+                  fullName: name,
+                  parentId: userId,
+                  age: int.tryParse(ageCtrl.text.trim()),
+                  grade: gradeCtrl.text.trim().isEmpty ? null : gradeCtrl.text.trim(),
+                );
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx, true);
+              } catch (e) {
+                if (dialogCtx.mounted) {
+                  ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                    SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                  );
+                }
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+
+    idCtrl.dispose();
+    nameCtrl.dispose();
+    ageCtrl.dispose();
+    gradeCtrl.dispose();
+
+    if (added == true) {
+      await _loadChildren();
+    }
+  }
+
+  Future<void> _openConsentAndReportsDialog(Map<String, dynamic> child) async {
+    final childId = child['id'];
+    List<dynamic> consents = [];
+    List<dynamic> obsSessions = [];
+    try {
+      consents = await _apiService.get('/api/v1/observations/consents?student_id=$childId') as List;
+      obsSessions = await _apiService.get('/api/v1/observations/sessions?student_id=$childId') as List;
+    } catch (_) {}
+
+    if (!mounted) return;
+    final hasConsent = consents.any((c) => c['consent_status'] == 'granted');
+
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text("${child['full_name']} · Consent & Reports"),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                hasConsent
+                    ? 'Guardian consent is GRANTED on file.'
+                    : 'No guardian consent recorded yet for PRASHAST Part-2 / formal screening.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'School Observation Reports (${obsSessions.length})',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              if (obsSessions.isEmpty)
+                const Text('No submitted school observation reports yet.')
+              else
+                for (final s in obsSessions)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '• ${s['instrument']} (${s['status']}): ${s['score_summary']?['summary_text'] ?? s['referral_status']}',
+                    ),
+                  ),
+            ],
+          ),
+        ),
+        actions: [
+          if (!hasConsent)
+            FilledButton(
+              onPressed: () async {
+                try {
+                  final uname = await _authService.getUsername();
+                  await _apiService.post('/api/v1/observations/consents', body: {
+                    'student_id': childId,
+                    'guardian_name': uname ?? 'Parent',
+                    'consent_type': 'screening_observation',
+                    'consent_status': 'granted',
+                  });
+                  if (c.mounted) Navigator.pop(c);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Guardian consent recorded.')),
+                    );
+                  }
+                } catch (e) {
+                  if (c.mounted) Navigator.pop(c);
+                }
+              },
+              child: const Text('Grant Consent'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _logout() async {
+    await _authService.signOut();
+    await ref.read(settingsProvider.notifier).setLoggedInRole(null);
+    if (mounted) Navigator.pushReplacementNamed(context, '/login');
   }
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bg = isDark ? AppTheme.darkBackground : const Color(0xFFFFFFFF);
@@ -63,26 +337,33 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     final fg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0A0A0A);
     final border = isDark ? AppTheme.darkHairline : const Color(0xFFE5E5EA);
     final textMuted = isDark ? AppTheme.ashGray : const Color(0xFF666666);
-    final textSubtle = isDark ? AppTheme.slateGray : const Color(0xFFA1A1A6);
 
-    final childData = _selectedChildId != null
-        ? _children.firstWhere((c) => c['id'] == _selectedChildId)
-        : null;
+    Map<String, dynamic>? childData;
+    if (_selectedChildDbId != null) {
+      for (final c in _children) {
+        if (c['id'] == _selectedChildDbId) {
+          childData = c;
+          break;
+        }
+      }
+    }
 
     return Scaffold(
       backgroundColor: bg,
       appBar: CupertinoNavigationBar(
-        backgroundColor: bg.withOpacity(0.9),
+        backgroundColor: bg.withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: border, width: 0.5)),
-        leading: _selectedChildId != null
+        leading: childData != null
             ? CupertinoButton(
                 padding: EdgeInsets.zero,
+                onPressed: () => setState(() => _selectedChildDbId = null),
                 child: Icon(CupertinoIcons.back, color: fg),
-                onPressed: () => setState(() => _selectedChildId = null),
               )
             : null,
         middle: Text(
-          _selectedChildId != null ? "${childData!['name']}'s Profile".toUpperCase() : "PARENT PORTAL",
+          childData != null
+              ? "${childData['full_name']}'s Profile".toUpperCase()
+              : l10n.parent.toUpperCase(),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -95,34 +376,38 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
           children: [
             CupertinoButton(
               padding: EdgeInsets.zero,
-              child: Icon(CupertinoIcons.gear, color: fg, size: 22),
               onPressed: () => Navigator.pushNamed(context, '/settings'),
+              child: Icon(CupertinoIcons.gear, color: fg, size: 22),
             ),
             CupertinoButton(
               padding: EdgeInsets.zero,
-              child: Icon(CupertinoIcons.arrow_right_square, color: fg, size: 22),
               onPressed: _logout,
+              child: Icon(CupertinoIcons.arrow_right_square, color: fg, size: 22),
             ),
           ],
         ),
       ),
       body: SafeArea(
         child: childData == null
-            ? _buildProfilesList(context, localizations, bg, surface, fg, border, textMuted, textSubtle, isDark)
-            : _buildChildDetail(context, localizations, childData, bg, surface, fg, border, textMuted, textSubtle, isDark),
+            ? _buildProfilesList(l10n, bg, surface, fg, border, textMuted, isDark)
+            : _buildChildDetail(l10n, childData, bg, surface, fg, border, textMuted),
       ),
-      floatingActionButton: _selectedChildId != null
+      floatingActionButton: childData != null
           ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+                final selected = childData!;
+                await Navigator.push(
                   context,
                   CupertinoPageRoute(
-                    builder: (context) => ScreeningQuestionnaireScreen(
-                      studentId: childData!['id'],
-                      studentName: childData['name'],
+                    builder: (_) => ScreeningQuestionnaireScreen(
+                      studentId: selected['student_id'].toString(),
+                      studentName: selected['full_name'].toString(),
+                      grade: selected['grade']?.toString(),
                     ),
                   ),
                 );
+                await _loadChildren();
+                await _selectChild(selected);
               },
               backgroundColor: fg,
               foregroundColor: bg,
@@ -138,70 +423,118 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     );
   }
 
-  Widget _buildProfilesList(BuildContext context, AppLocalizations localizations, Color bg, Color surface, Color fg, Color border, Color textMuted, Color textSubtle, bool isDark) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      children: [
-        Text(
-          "My Children",
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.8,
-            color: fg,
+  Widget _buildProfilesList(AppLocalizations l10n, Color bg, Color surface, Color fg, Color border,
+      Color textMuted, bool isDark) {
+    return RefreshIndicator(
+      onRefresh: _loadChildren,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        children: [
+          Text(
+            l10n.myChildren,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: fg,
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          "Monitor learning progress and activities.",
-          style: TextStyle(
-            fontSize: 14,
-            color: textMuted,
-            letterSpacing: -0.2,
+          const SizedBox(height: 6),
+          Text(
+            'Monitor learning screenings and recommended activities.',
+            style: TextStyle(
+              fontSize: 14,
+              color: textMuted,
+              letterSpacing: -0.2,
+            ),
           ),
-        ),
-        const SizedBox(height: 24),
-        ..._children.map((child) => _buildChildCard(child, surface, fg, bg, border, textMuted, textSubtle, isDark)).toList(),
-        const SizedBox(height: 24),
-        CupertinoButton(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          color: surface,
-          borderRadius: BorderRadius.circular(22),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.add, color: fg, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                "Add Child Profile",
-                style: TextStyle(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
+          const SizedBox(height: 24),
+
+          if (_isLoading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CupertinoActivityIndicator(),
+              ),
+            )
+          else if (_error != null)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: border, width: 0.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_error!, style: TextStyle(color: fg, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  TextButton(onPressed: _loadChildren, child: const Text('Retry')),
+                ],
+              ),
+            )
+          else if (_children.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: border, width: 0.5),
+              ),
+              child: Text(
+                'No child profiles added yet. Add your child below to run a screening.',
+                style: TextStyle(fontSize: 13, color: textMuted),
+              ),
+            )
+          else
+            ..._children.map((child) =>
+                _buildChildCard(child, surface, fg, border, textMuted, isDark)),
+
+          const SizedBox(height: 16),
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            color: surface,
+            borderRadius: BorderRadius.circular(22),
+            onPressed: _openAddChildDialog,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(CupertinoIcons.add, color: fg, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'Add Child Profile',
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text("Feature 'Add Child' not implemented in demo."),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildChildCard(Map<String, dynamic> child, Color surface, Color fg, Color bg, Color border, Color textMuted, Color textSubtle, bool isDark) {
-    final riskScore = child['risk'] as double;
-    final riskLabel = riskScore > 0.7 ? "Elevated Risk" : (riskScore > 0.4 ? "Moderate Risk" : "Low Risk");
-    final riskColor = riskScore > 0.7 ? const Color(0xFFEF4444) : (riskScore > 0.4 ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+  Widget _buildChildCard(Map<String, dynamic> child, Color surface, Color fg,
+      Color border, Color textMuted, bool isDark) {
+    final latest = _latestScreeningByChildId[child['id']];
+    final riskLabel = (latest?['risk_level'] ?? 'Not Screened').toString();
+    final norm = riskLabel.toLowerCase();
+    final riskColor = norm == 'elevated'
+        ? const Color(0xFFEF4444)
+        : (norm == 'moderate' || norm == 'mild')
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFF10B981);
+
+    final name = (child['full_name'] ?? 'Child').toString();
+    final grade = (child['grade'] ?? '-').toString();
 
     return GestureDetector(
-      onTap: () => setState(() => _selectedChildId = child['id']),
+      onTap: () => _selectChild(child),
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(20),
@@ -221,7 +554,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               child: Center(
                 child: Text(
-                  child['name'][0],
+                  name.isNotEmpty ? name[0].toUpperCase() : 'C',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
@@ -236,7 +569,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    child['name'],
+                    name,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -246,11 +579,8 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    child['grade'],
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: textMuted,
-                    ),
+                    'Grade $grade • ${child['student_id']}',
+                    style: TextStyle(fontSize: 14, color: textMuted),
                   ),
                 ],
               ),
@@ -258,7 +588,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: riskColor.withOpacity(isDark ? 0.2 : 0.1),
+                color: riskColor.withValues(alpha: isDark ? 0.2 : 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -266,7 +596,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? riskColor : riskColor.withOpacity(0.9),
+                  color: riskColor,
                 ),
               ),
             ),
@@ -276,24 +606,27 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     );
   }
 
-  Widget _buildChildDetail(BuildContext context, AppLocalizations localizations, Map<String, dynamic> child, Color bg, Color surface, Color fg, Color border, Color textMuted, Color textSubtle, bool isDark) {
+  Widget _buildChildDetail(AppLocalizations l10n, Map<String, dynamic> child,
+      Color bg, Color surface, Color fg, Color border, Color textMuted) {
+    final name = (child['full_name'] ?? 'Child').toString();
+    final latest =
+        _selectedChildScreenings.isNotEmpty ? _selectedChildScreenings.first : null;
+    final prob = (latest?['model_probability'] as num?)?.toDouble() ?? 0.0;
+    final riskText = (latest?['risk_level'] ?? 'Pending').toString();
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       children: [
-        // Profile Header
         Center(
           child: Column(
             children: [
               Container(
                 width: 80,
                 height: 80,
-                decoration: BoxDecoration(
-                  color: border,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: border, shape: BoxShape.circle),
                 child: Center(
                   child: Text(
-                    child['name'][0],
+                    name.isNotEmpty ? name[0].toUpperCase() : 'C',
                     style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w700,
@@ -304,7 +637,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               const SizedBox(height: 16),
               Text(
-                child['name'],
+                name,
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -314,198 +647,181 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               const SizedBox(height: 4),
               Text(
-                "${child['grade']} • Student ID: ${child['id']}",
-                style: TextStyle(
-                  fontSize: 14,
-                  color: textMuted,
-                ),
+                'Grade ${child['grade'] ?? '-'} • Student ID: ${child['student_id']}',
+                style: TextStyle(fontSize: 14, color: textMuted),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 28),
 
-        // Core Metrics
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: border, width: 0.5),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      "RISK FACTOR",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: textMuted,
+        if (_isDetailLoading)
+          const Center(child: CupertinoActivityIndicator())
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: border, width: 0.5),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'LATEST INDICATOR',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: textMuted,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: child['risk'],
-                            strokeWidth: 4,
-                            backgroundColor: border,
-                            valueColor: AlwaysStoppedAnimation<Color>(fg),
-                          ),
-                          Text(
-                            '${(child['risk'] * 100).toInt()}%',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: fg,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 10),
+                      Text(
+                        riskText,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        latest == null
+                            ? 'No screenings yet'
+                            : '${(prob * 100).toStringAsFixed(0)}% confidence',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: border, width: 0.5),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      "COMPLETED",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: border,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          "12",
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: fg,
-                          ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: border, width: 0.5),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'SCREENINGS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: textMuted,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Text(
+                        '${_selectedChildScreenings.length}',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Recorded sessions',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 32),
-
-        // Activity Plan
-        Text(
-          "Personalized Activity Plan",
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            color: fg,
+            ],
           ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: border, width: 0.5),
-          ),
-          child: Column(
-            children: (child['activities'] as List).asMap().entries.map((entry) {
-              final index = entry.key;
-              final act = entry.value;
-              final isLast = index == (child['activities'] as List).length - 1;
-              final progress = act['progress'] as double;
 
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: border,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            progress == 1.0 ? CupertinoIcons.check_mark : CupertinoIcons.play_arrow_solid,
-                            color: fg,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                act['title'],
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: fg,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                act['category'],
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: textMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              LinearProgressIndicator(
-                                value: progress,
-                                backgroundColor: border,
-                                valueColor: AlwaysStoppedAnimation<Color>(fg),
-                                minHeight: 4,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+          if (latest != null) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    builder: (_) => ScreeningResultScreen(
+                      studentId: child['student_id'].toString(),
+                      studentName: name,
+                      result: latest,
+                      scores: const {},
                     ),
                   ),
-                  if (!isLast) Divider(color: border, height: 1, thickness: 0.5),
-                ],
-              );
-            }).toList(),
+                );
+              },
+              child: const Text('View Latest Explainable Report'),
+            ),
+          ],
+
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _openConsentAndReportsDialog(child),
+            icon: const Icon(CupertinoIcons.checkmark_shield),
+            label: const Text('Guardian Consent & School Reports'),
           ),
-        ),
+
+          const SizedBox(height: 28),
+          Text(
+            l10n.recommendedInterventions,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: fg,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: border, width: 0.5),
+            ),
+            child: _selectedChildActivities.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Run a screening to unlock tailored activity suggestions.',
+                      style: TextStyle(color: textMuted, fontSize: 13),
+                    ),
+                  )
+                : Column(
+                    children: _selectedChildActivities.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final act = entry.value;
+                      final isLast = idx == _selectedChildActivities.length - 1;
+                      return Column(
+                        children: [
+                          ListTile(
+                            leading: Icon(CupertinoIcons.lightbulb, color: fg),
+                            title: Text(
+                              (act['title'] ?? 'Activity').toString(),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: fg,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${act['category'] ?? 'general'} • ${act['duration_minutes'] ?? 15} min\n${act['description'] ?? ''}',
+                              style: TextStyle(fontSize: 12, color: textMuted),
+                            ),
+                            onTap: () => showInterventionDetailDialog(context, act),
+                          ),
+                          if (!isLast)
+                            Divider(color: border, height: 1, thickness: 0.5),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+          ),
+        ],
         const SizedBox(height: 80),
       ],
     );

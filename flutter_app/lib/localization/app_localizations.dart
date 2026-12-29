@@ -489,6 +489,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Demo Mode Active (Using simulated data)'**
   String get demoModeActive;
+
+  /// No description provided for @signIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get signIn;
+
+  /// No description provided for @createParentAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Parent Account'**
+  String get createParentAccount;
+
+  /// No description provided for @continueText.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueText;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get forgotPassword;
+
+  /// No description provided for @socialCommunication.
+  ///
+  /// In en, this message translates to:
+  /// **'Social Communication'**
+  String get socialCommunication;
+
+  /// No description provided for @runScreeningModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Cognitive Model'**
+  String get runScreeningModel;
+
+  /// No description provided for @exportPdfReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF Report'**
+  String get exportPdfReport;
+
+  /// No description provided for @saveOrPrintPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Print / Save PDF'**
+  String get saveOrPrintPdf;
+
+  /// No description provided for @sharePdfFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share PDF File'**
+  String get sharePdfFile;
+
+  /// No description provided for @explainabilityCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get explainabilityCompare;
+
+  /// No description provided for @doneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get doneText;
+
+  /// No description provided for @addStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add Student'**
+  String get addStudent;
 }
 
 class _AppLocalizationsDelegate

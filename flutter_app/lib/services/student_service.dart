@@ -3,16 +3,18 @@ import 'api_config.dart';
 
 class StudentService {
   final ApiService _apiService;
-  
-  StudentService({ApiService? apiService}) : _apiService = apiService ?? ApiService();
-  
-  // Create a new student
+
+  StudentService({ApiService? apiService})
+      : _apiService = apiService ?? ApiService();
+
   Future<Map<String, dynamic>> createStudent({
     required String studentId,
     required String fullName,
-    required int parentId,
+    int? parentId,
+    int? teacherId,
     int? age,
     String? grade,
+    String? school,
   }) async {
     return await _apiService.post(
       ApiConfig.studentsEndpoint,
@@ -20,47 +22,54 @@ class StudentService {
         'student_id': studentId,
         'full_name': fullName,
         'parent_id': parentId,
+        'teacher_id': teacherId,
         'age': age,
         'grade': grade,
+        'school': school,
       },
-    );
+    ) as Map<String, dynamic>;
   }
-  
-  // Get all students
-  Future<List<Map<String, dynamic>>> getStudents({int skip = 0, int limit = 100}) async {
-    final response = await _apiService.get('${ApiConfig.studentsEndpoint}?skip=$skip&limit=$limit');
+
+  Future<List<Map<String, dynamic>>> getStudents({
+    int skip = 0,
+    int limit = 100,
+  }) async {
+    final response = await _apiService
+        .get('${ApiConfig.studentsEndpoint}?skip=$skip&limit=$limit');
     return (response as List?)?.cast<Map<String, dynamic>>() ?? [];
   }
-  
-  // Get student by internal ID
+
   Future<Map<String, dynamic>> getStudentById(int studentId) async {
-    return await _apiService.get('${ApiConfig.studentsEndpoint}/$studentId');
+    return await _apiService.get('${ApiConfig.studentsEndpoint}/$studentId')
+        as Map<String, dynamic>;
   }
-  
-  // Get student by external student_id
-  Future<Map<String, dynamic>> getStudentByExternalId(String studentExternalId) async {
-    return await _apiService.get('${ApiConfig.studentsEndpoint}/by-student-id/$studentExternalId');
+
+  Future<Map<String, dynamic>> getStudentByExternalId(
+      String studentExternalId) async {
+    return await _apiService
+            .get('${ApiConfig.studentsEndpoint}/by-student-id/$studentExternalId')
+        as Map<String, dynamic>;
   }
-  
-  // Update student
+
   Future<Map<String, dynamic>> updateStudent(
     int studentId, {
     String? fullName,
     int? age,
     String? grade,
+    String? school,
   }) async {
     final body = <String, dynamic>{};
     if (fullName != null) body['full_name'] = fullName;
     if (age != null) body['age'] = age;
     if (grade != null) body['grade'] = grade;
-    
+    if (school != null) body['school'] = school;
+
     return await _apiService.put(
       '${ApiConfig.studentsEndpoint}/$studentId',
       body: body,
     );
   }
-  
-  // Delete student
+
   Future<void> deleteStudent(int studentId) async {
     await _apiService.delete('${ApiConfig.studentsEndpoint}/$studentId');
   }

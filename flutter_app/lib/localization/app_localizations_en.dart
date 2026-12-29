@@ -204,4 +204,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get demoModeActive => 'Demo Mode Active (Using simulated data)';
+
+  @override
+  String get signIn => 'Sign In';
+
+  @override
+  String get createParentAccount => 'Create Parent Account';
+
+  @override
+  String get continueText => 'Continue';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get forgotPassword => 'Forgot Password?';
+
+  @override
+  String get socialCommunication => 'Social Communication';
+
+  @override
+  String get runScreeningModel => 'Run Cognitive Model';
+
+  @override
+  String get exportPdfReport => 'Export PDF Report';
+
+  @override
+  String get saveOrPrintPdf => 'Print / Save PDF';
+
+  @override
+  String get sharePdfFile => 'Share PDF File';
+
+  @override
+  String get explainabilityCompare => 'Compare';
+
+  @override
+  String get doneText => 'Done';
+
+  @override
+  String get addStudent => '+ Add Student';
 }

@@ -1,22 +1,216 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../services/intervention_service.dart';
+import '../../../services/screening_service.dart';
+import '../../../shared/widgets/clinical_widgets.dart';
+
+enum _XaiMode { shap, lime, compare }
 
 class ScreeningResultScreen extends StatefulWidget {
   final String studentName;
   final String studentId;
   final Map<String, dynamic> result;
   final Map<String, double> scores;
+  final List<String> clinicalTags;
 
   const ScreeningResultScreen({
-    Key? key,
+    super.key,
     required this.studentName,
     required this.studentId,
     required this.result,
     required this.scores,
-  }) : super(key: key);
+    this.clinicalTags = const [],
+  });
+
+  /// Build an offline A4 PDF screening summary report for export or print.
+  static Future<Uint8List> buildPdfBytes({
+    required String studentName,
+    required String studentId,
+    required String riskLevel,
+    required double probability,
+    required Map<String, double> classProbabilities,
+    required Map<String, double> domainScores,
+    required Map<String, double> shapValues,
+    required Map<String, double> limeValues,
+    required List<String> clinicalTags,
+    required List<dynamic> recommendations,
+    required String disclaimer,
+    String? modelVersion,
+  }) async {
+    final doc = pw.Document();
+    final now = DateTime.now().toIso8601String().split('T').first;
+    final safeDisclaimer = RegExp(r'^[\x20-\x7E\r\n]+$').hasMatch(disclaimer)
+        ? disclaimer
+        : 'This screening result is not a medical diagnosis. It identifies learning-related patterns that may benefit from further educational assessment or professional evaluation.';
+
+    String prettyFeat(String raw) => raw
+        .replaceAll('_', ' ')
+        .replaceAll('difficulty', '')
+        .trim()
+        .toUpperCase();
+
+    final sortedShap = shapValues.entries.toList()
+      ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+    final topShap = sortedShap.take(6).toList();
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (context) => [
+          pw.Header(
+            level: 0,
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'EasyLearn Screening & Explainability Report',
+                      style: pw.TextStyle(
+                        fontSize: 18,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'Generated: $now${modelVersion != null ? '  |  Model v$modelVersion' : ''}',
+                      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                    ),
+                  ],
+                ),
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.black, width: 1),
+                    borderRadius: pw.BorderRadius.circular(4),
+                  ),
+                  child: pw.Text(
+                    'INDICATOR: ${riskLevel.toUpperCase()}',
+                    style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(12),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey100,
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Student: $studentName (ID: $studentId)',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Screening Indicator: $riskLevel (${(probability * 100).toStringAsFixed(1)}% model confidence)',
+                  style: const pw.TextStyle(fontSize: 10),
+                ),
+                if (clinicalTags.isNotEmpty) ...[
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Observed Signs: ${clinicalTags.join(', ')}',
+                    style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 14),
+          pw.Text('Class Probability Distribution',
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            headers: const ['Tier', 'Model Probability'],
+            data: ['None', 'Mild', 'Moderate', 'Elevated']
+                .map((k) => [k, '${((classProbabilities[k] ?? 0.0) * 100).toStringAsFixed(1)}%'])
+                .toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            cellPadding: const pw.EdgeInsets.all(5),
+          ),
+          if (domainScores.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('Domain Ratings (1-5 Scale)',
+                style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 6),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Cognitive Domain', 'Submitted Score'],
+              data: domainScores.entries
+                  .map((e) => [prettyFeat(e.key), e.value.toStringAsFixed(1)])
+                  .toList(),
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
+              cellStyle: const pw.TextStyle(fontSize: 9),
+              cellPadding: const pw.EdgeInsets.all(5),
+            ),
+          ],
+          if (topShap.isNotEmpty || limeValues.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('Local Explainability (SHAP vs LIME)',
+                style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 6),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Feature', 'TreeSHAP', 'LIME Weight'],
+              data: topShap.map((e) {
+                final limeVal = limeValues[e.key];
+                final s = '${e.value >= 0 ? '+' : ''}${e.value.toStringAsFixed(3)}';
+                final l = limeVal != null
+                    ? '${limeVal >= 0 ? '+' : ''}${limeVal.toStringAsFixed(3)}'
+                    : 'N/A';
+                return [prettyFeat(e.key), s, l];
+              }).toList(),
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
+              cellStyle: const pw.TextStyle(fontSize: 9),
+              cellPadding: const pw.EdgeInsets.all(5),
+            ),
+          ],
+          if (recommendations.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('Recommended Learning Support Activities',
+                style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 6),
+            ...recommendations.take(6).map((rec) {
+              final item = rec is Map ? (rec['intervention'] ?? rec) : {};
+              final title = (item['title'] ?? 'Learning Activity').toString();
+              final desc = (item['description'] ?? '').toString();
+              return pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 4),
+                child: pw.Bullet(
+                  text: '$title: $desc',
+                  style: const pw.TextStyle(fontSize: 9),
+                ),
+              );
+            }),
+          ],
+          pw.SizedBox(height: 16),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey600, width: 0.6),
+              borderRadius: pw.BorderRadius.circular(4),
+            ),
+            child: pw.Text(
+              'NON-DIAGNOSTIC DISCLAIMER: $safeDisclaimer',
+              style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800),
+            ),
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
 
   @override
   State<ScreeningResultScreen> createState() => _ScreeningResultScreenState();
@@ -25,11 +219,24 @@ class ScreeningResultScreen extends StatefulWidget {
 class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
   List<dynamic> _recommendations = [];
   bool _isLoadingInterventions = false;
+  _XaiMode _xaiMode = _XaiMode.shap;
+  Map<String, dynamic>? _modelInfo;
+  bool _showBenchmarkCard = false;
 
   @override
   void initState() {
     super.initState();
     _fetchRecommendations();
+    _fetchModelInfo();
+  }
+
+  Future<void> _fetchModelInfo() async {
+    try {
+      final info = await ScreeningService().getModelInfo();
+      if (mounted && info.isNotEmpty) {
+        setState(() => _modelInfo = info);
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchRecommendations() async {
@@ -62,8 +269,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
   double get _probability =>
       (widget.result['model_probability'] as num?)?.toDouble() ?? 0.85;
 
-  Map<String, double> get _shapValues {
-    final raw = widget.result['shap_explanation'] ?? widget.result['shap_values'];
+  Map<String, double> _parseFloatMap(dynamic raw) {
     if (raw == null) return {};
     Map<String, dynamic> map;
     if (raw is String) {
@@ -72,26 +278,38 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
       } catch (_) {
         return {};
       }
+    } else if (raw is Map) {
+      map = raw.cast<String, dynamic>();
     } else {
-      map = raw as Map<String, dynamic>;
+      return {};
     }
-    return map.map((k, v) => MapEntry(k, (v as num).toDouble()));
+    return map.map((k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 0.0));
+  }
+
+  Map<String, double> get _shapValues =>
+      _parseFloatMap(widget.result['shap_explanation'] ?? widget.result['shap_values']);
+
+  Map<String, double> get _limeValues =>
+      _parseFloatMap(widget.result['lime_explanation']);
+
+  Map<String, double> get _domainScores {
+    if (widget.scores.isNotEmpty) return widget.scores;
+    return _parseFloatMap(widget.result['features_data']);
+  }
+
+  List<String> get _clinicalTags {
+    if (widget.clinicalTags.isNotEmpty) return widget.clinicalTags;
+    final raw = widget.result['clinical_tags'];
+    if (raw is List) return raw.map((e) => e.toString()).toList();
+    return const [];
   }
 
   Map<String, double> get _classProbabilities {
-    final raw = widget.result['class_probabilities'];
-    if (raw == null) {
+    final parsed = _parseFloatMap(widget.result['class_probabilities']);
+    if (parsed.isEmpty) {
       return {'None': 0.05, 'Mild': 0.12, 'Moderate': 0.18, 'Elevated': 0.65};
     }
-    if (raw is String) {
-      try {
-        final parsed = json.decode(raw) as Map<String, dynamic>;
-        return parsed.map((k, v) => MapEntry(k, (v as num).toDouble()));
-      } catch (_) {
-        return {'None': 0.05, 'Mild': 0.12, 'Moderate': 0.18, 'Elevated': 0.65};
-      }
-    }
-    return (raw as Map<String, dynamic>).map((k, v) => MapEntry(k, (v as num).toDouble()));
+    return parsed;
   }
 
   List<String> get _topFeatures {
@@ -104,9 +322,76 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
     return sorted.take(3).map((e) => e.key).toList();
   }
 
+  Future<void> _exportPdfReport(AppLocalizations l10n, Color fg) async {
+    try {
+      final bytes = await ScreeningResultScreen.buildPdfBytes(
+        studentName: widget.studentName,
+        studentId: widget.studentId,
+        riskLevel: _riskLevel,
+        probability: _probability,
+        classProbabilities: _classProbabilities,
+        domainScores: _domainScores,
+        shapValues: _shapValues,
+        limeValues: _limeValues,
+        clinicalTags: _clinicalTags,
+        recommendations: _recommendations,
+        disclaimer: l10n.medicalDisclaimer,
+        modelVersion: widget.result['model_version']?.toString(),
+      );
+      if (!mounted) return;
+
+      final safeId = widget.studentId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final filename = 'EasyLearn_Report_$safeId.pdf';
+
+      await showCupertinoModalPopup<void>(
+        context: context,
+        builder: (sheetCtx) => CupertinoActionSheet(
+          title: Text(l10n.exportPdfReport),
+          message: Text('${widget.studentName} (${widget.studentId})'),
+          actions: [
+            CupertinoActionSheetAction(
+              onPressed: () async {
+                Navigator.pop(sheetCtx);
+                await Printing.layoutPdf(
+                  onLayout: (_) async => bytes,
+                  name: filename,
+                );
+              },
+              child: Text(l10n.saveOrPrintPdf),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () async {
+                Navigator.pop(sheetCtx);
+                await Printing.sharePdf(bytes: bytes, filename: filename);
+              },
+              child: Text(l10n.sharePdfFile),
+            ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(sheetCtx),
+            child: Text(l10n.doneText),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PDF export failed: $e'),
+          backgroundColor: fg,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final shap = _shapValues;
+    final lime = _limeValues;
+    final tags = _clinicalTags;
     final classProbs = _classProbabilities;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -120,7 +405,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
     return Scaffold(
       backgroundColor: bg,
       appBar: CupertinoNavigationBar(
-        backgroundColor: bg.withOpacity(0.9),
+        backgroundColor: bg.withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: border, width: 0.5)),
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -128,7 +413,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         middle: Text(
-          'EXPLAINABILITY AUDIT',
+          l10n.screeningRisk.toUpperCase(),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -139,16 +424,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
           child: Icon(CupertinoIcons.share, color: fg, size: 20),
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Exporting Report PDF...'),
-                backgroundColor: fg,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9999)),
-              ),
-            );
-          },
+          onPressed: () => _exportPdfReport(l10n, fg),
         ),
       ),
       body: SafeArea(
@@ -167,7 +443,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Assessment Report',
+              l10n.generateReport,
               style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
@@ -229,7 +505,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      _buildRiskBadge(_riskLevel, isDark),
+                      MonochromeRiskBadge(riskLevel: _riskLevel, isDark: isDark),
                       const SizedBox(width: 12),
                       Text(
                         '${(_probability * 100).toStringAsFixed(1)}% Confidence',
@@ -310,8 +586,8 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
             ),
             const SizedBox(height: 16),
 
-            // SHAP Feature Attribution Waterfall Analysis
-            if (shap.isNotEmpty) ...[
+            // SHAP & LIME Feature Attribution Analysis
+            if (shap.isNotEmpty || lime.isNotEmpty) ...[
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -325,43 +601,95 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'OBSERVED RISK CONTRIBUTORS',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                            color: textMuted,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: border,
-                            borderRadius: BorderRadius.circular(9999),
-                          ),
+                        Expanded(
                           child: Text(
-                            'SHAP Values',
+                            l10n.areasOfDifficulty.toUpperCase(),
                             style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: fg,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                              color: textMuted,
                             ),
                           ),
                         ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _xaiSwitchChip('SHAP', _XaiMode.shap, fg, bg, border, textMuted),
+                            const SizedBox(width: 6),
+                            _xaiSwitchChip('LIME', _XaiMode.lime, fg, bg, border, textMuted),
+                            const SizedBox(width: 6),
+                            _xaiSwitchChip(l10n.explainabilityCompare, _XaiMode.compare, fg, bg, border, textMuted),
+                          ],
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
-                      'Rightward bars amplify risk priority; leftward indicates resilient compensation.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: textMuted,
-                      ),
+                      _xaiMode == _XaiMode.compare
+                          ? 'Comparing global-consistent TreeSHAP against local perturbation LIME weights.'
+                          : 'Rightward bars amplify risk priority; leftward indicates lower contribution.',
+                      style: TextStyle(fontSize: 12, color: textMuted),
                     ),
                     const SizedBox(height: 16),
 
-                    ..._buildShapDivergingBars(shap, fg, textMuted, border, textSubtle, isDark),
+                    if (_xaiMode == _XaiMode.shap)
+                      ..._buildContributionBars(shap, 'SHAP', fg, textMuted, border, textSubtle)
+                    else if (_xaiMode == _XaiMode.lime)
+                      if (lime.isEmpty)
+                        Text(
+                          'LIME perturbation weights are generated on live model runs.',
+                          style: TextStyle(fontSize: 12, color: textMuted),
+                        )
+                      else
+                        ..._buildContributionBars(lime, 'LIME', fg, textMuted, border, textSubtle)
+                    else
+                      ..._buildCompareContributionRows(shap, lime, fg, textMuted, border),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            if (tags.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: border, width: 0.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'OBSERVED SIGNS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                        color: textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: tags
+                          .map((t) => Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(9999),
+                                  border: Border.all(color: border, width: 0.6),
+                                ),
+                                child: Text(
+                                  t,
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                                ),
+                              ))
+                          .toList(),
+                    ),
                   ],
                 ),
               ),
@@ -412,7 +740,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
-                      'This screening estimates patterns in the submitted ratings. It is not a diagnosis; review the results with a qualified education or health professional.',
+                      l10n.medicalDisclaimer,
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.45,
@@ -420,6 +748,36 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                       ),
                     ),
                   ),
+                  if (_modelInfo != null) ...[
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () => setState(() => _showBenchmarkCard = !_showBenchmarkCard),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _showBenchmarkCard
+                                ? CupertinoIcons.chevron_down
+                                : CupertinoIcons.chevron_right,
+                            size: 14,
+                            color: textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Model Benchmarks & Dataset Caveats (v${_modelInfo!['version'] ?? ''})',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_showBenchmarkCard) ...[
+                      const SizedBox(height: 8),
+                      _buildBenchmarkSummary(_modelInfo!, textMuted, fg),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -427,7 +785,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
 
             // Recommended Interventions Section
             Text(
-              'RECOMMENDED CLINICAL INTERVENTIONS',
+              l10n.recommendedInterventions.toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -445,60 +803,66 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                 final title = item['title'] ?? 'Intervention';
                 final desc = item['description'] ?? 'Targeted clinical activity.';
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: surface,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: border, width: 0.5),
+                return GestureDetector(
+                  onTap: () => showInterventionDetailDialog(
+                    context,
+                    Map<String, dynamic>.from(item as Map),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: border,
-                          shape: BoxShape.circle,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: border, width: 0.5),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: border,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            CupertinoIcons.lightbulb_fill,
+                            size: 18,
+                            color: fg,
+                          ),
                         ),
-                        child: Icon(
-                          CupertinoIcons.lightbulb_fill,
-                          size: 18,
-                          color: fg,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: fg,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              desc,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: textMuted,
+                              const SizedBox(height: 2),
+                              Text(
+                                desc,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: textMuted,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      Icon(CupertinoIcons.chevron_right, size: 16, color: textSubtle),
-                    ],
+                        Icon(CupertinoIcons.chevron_right, size: 16, color: textSubtle),
+                      ],
+                    ),
                   ),
                 );
-              }).toList()
+              })
             else
               Container(
                 padding: const EdgeInsets.all(16),
@@ -524,33 +888,60 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
             const SizedBox(height: 32),
 
             // Action Buttons
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                color: surface,
-                borderRadius: BorderRadius.circular(9999),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: double.infinity,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9999),
-                    border: Border.all(color: border, width: 0.5),
-                  ),
-                  child: Center(
-                    child: Text(
-                      'Done',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      color: fg,
+                      borderRadius: BorderRadius.circular(9999),
+                      onPressed: () => _exportPdfReport(l10n, fg),
+                      child: Center(
+                        child: Text(
+                          l10n.exportPdfReport,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: bg,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      color: surface,
+                      borderRadius: BorderRadius.circular(9999),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: double.infinity,
+                        height: double.infinity,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(9999),
+                          border: Border.all(color: border, width: 0.5),
+                        ),
+                        child: Center(
+                          child: Text(
+                            l10n.doneText,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -602,13 +993,66 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
     );
   }
 
-  List<Widget> _buildShapDivergingBars(Map<String, double> shap, Color fg, Color textMuted, Color border, Color textSubtle, bool isDark) {
-    final sorted = shap.entries.toList()
+  Widget _xaiSwitchChip(
+    String label,
+    _XaiMode mode,
+    Color fg,
+    Color bg,
+    Color border,
+    Color textMuted,
+  ) {
+    final active = _xaiMode == mode;
+    return GestureDetector(
+      onTap: () => setState(() => _xaiMode = mode),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? fg : border,
+          borderRadius: BorderRadius.circular(9999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: active ? bg : textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBenchmarkSummary(Map<String, dynamic> info, Color textMuted, Color fg) {
+    final benchmarks = (info['benchmark_results'] as Map?) ?? {};
+    final rows = benchmarks.entries.map((entry) {
+      final m = (entry.value as Map?) ?? {};
+      final cvAcc = (((m['cv_accuracy_mean'] as num?) ?? 0.0) * 100).toStringAsFixed(1);
+      final testAcc = (((m['test_accuracy'] as num?) ?? 0.0) * 100).toStringAsFixed(1);
+      final elevRec = (((m['elevated_recall'] as num?) ?? 0.0) * 100).toStringAsFixed(1);
+      return '${entry.key}: CV $cvAcc% | Hold-out $testAcc% | Elevated Rec $elevRec%';
+    }).join('\n');
+
+    final caveat = (info['dataset_limitations'] ?? '').toString();
+    return Text(
+      '$rows\n\n$caveat',
+      style: TextStyle(fontSize: 11, height: 1.4, color: textMuted),
+    );
+  }
+
+  List<Widget> _buildContributionBars(
+    Map<String, double> values,
+    String suffix,
+    Color fg,
+    Color textMuted,
+    Color border,
+    Color textSubtle,
+  ) {
+    final sorted = values.entries.toList()
       ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
     final maxAbs =
         sorted.isEmpty ? 1.0 : sorted.first.value.abs().clamp(0.001, double.infinity);
 
-    return sorted.map((e) {
+    return sorted.take(6).map((e) {
       final name = e.key.replaceAll('_', ' ').replaceAll('difficulty', '').trim().toUpperCase();
       final val = e.value;
       final isPositive = val >= 0;
@@ -631,7 +1075,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                   ),
                 ),
                 Text(
-                  '${isPositive ? '+' : ''}${val.toStringAsFixed(2)} SHAP',
+                  '${isPositive ? '+' : ''}${val.toStringAsFixed(3)} $suffix',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -660,7 +1104,6 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                     ),
                   ),
                 ),
-                // Bar
                 Positioned.fill(
                   child: Align(
                     alignment: isPositive ? Alignment.centerLeft : Alignment.centerRight,
@@ -669,9 +1112,7 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
                       child: Container(
                         height: 10,
                         decoration: BoxDecoration(
-                          color: isPositive
-                              ? fg
-                              : textMuted,
+                          color: isPositive ? fg : textMuted,
                           borderRadius: BorderRadius.circular(9999),
                         ),
                       ),
@@ -686,46 +1127,49 @@ class _ScreeningResultScreenState extends State<ScreeningResultScreen> {
     }).toList();
   }
 
-  Widget _buildRiskBadge(String riskLevel, bool isDark) {
-    final normRisk = riskLevel.trim().toLowerCase();
-    Color bg;
-    Color fg;
-    Border? border;
+  List<Widget> _buildCompareContributionRows(
+    Map<String, double> shap,
+    Map<String, double> lime,
+    Color fg,
+    Color textMuted,
+    Color border,
+  ) {
+    final keys = {...shap.keys, ...lime.keys}.toList()
+      ..sort((a, b) => (shap[b]?.abs() ?? 0.0).compareTo(shap[a]?.abs() ?? 0.0));
 
-    if (normRisk == 'none' || normRisk == 'baseline' || normRisk == 'low') {
-      bg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-      fg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      border = Border.all(color: fg, width: 1);
-    } else if (normRisk == 'mild') {
-      bg = isDark ? const Color(0xFF333333) : const Color(0xFFE5E5EA);
-      fg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      border = null;
-    } else if (normRisk == 'moderate') {
-      bg = isDark ? const Color(0xFF666666) : const Color(0xFF555555);
-      fg = const Color(0xFFFFFFFF);
-      border = null;
-    } else {
-      bg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      fg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-      border = null;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: border,
-      ),
-      child: Text(
-        riskLevel.toUpperCase(),
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: fg,
-          letterSpacing: 0.5,
+    return keys.take(6).map((k) {
+      final label = k.replaceAll('_', ' ').replaceAll('difficulty', '').trim().toUpperCase();
+      final sVal = shap[k] ?? 0.0;
+      final lVal = lime[k];
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: border, width: 0.5),
+          borderRadius: BorderRadius.circular(12),
         ),
-      ),
-    );
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+              ),
+            ),
+            Text(
+              'SHAP ${sVal >= 0 ? '+' : ''}${sVal.toStringAsFixed(3)}',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              lVal != null
+                  ? 'LIME ${lVal >= 0 ? '+' : ''}${lVal.toStringAsFixed(3)}'
+                  : 'LIME N/A',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textMuted),
+            ),
+          ],
+        ),
+      );
+    }).toList();
   }
 }

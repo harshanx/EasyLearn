@@ -205,4 +205,43 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get demoModeActive =>
       'डेमो मोड सक्रिय (सिम्युलेटेड डेटा का उपयोग हो रहा है)';
+
+  @override
+  String get signIn => 'साइन इन';
+
+  @override
+  String get createParentAccount => 'अभिभावक खाता बनाएं';
+
+  @override
+  String get continueText => 'जारी रखें';
+
+  @override
+  String get continueWithGoogle => 'Google से जारी रखें';
+
+  @override
+  String get forgotPassword => 'पासवर्ड भूल गए?';
+
+  @override
+  String get socialCommunication => 'सामाजिक संवाद';
+
+  @override
+  String get runScreeningModel => 'स्क्रीनिंग मॉडल चलाएं';
+
+  @override
+  String get exportPdfReport => 'PDF रिपोर्ट निर्यात करें';
+
+  @override
+  String get saveOrPrintPdf => 'प्रिंट / PDF सहेजें';
+
+  @override
+  String get sharePdfFile => 'PDF फ़ाइल साझा करें';
+
+  @override
+  String get explainabilityCompare => 'तुलना';
+
+  @override
+  String get doneText => 'पूर्ण';
+
+  @override
+  String get addStudent => '+ छात्र जोड़ें';
 }

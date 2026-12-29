@@ -1,33 +1,17 @@
 # Task Tracker
 
-Updated 2026-10-27.
+Updated 2026-12-29.
 
-## Current task — Audit follow-up fixes
+## Completed Implementation Milestones (Steps 1–4 + Codebase Refinement)
 
-**Status: Partially complete; runtime verification remains.**
+- **Baseline & Tests**: Fixed `/health`, predictor feature naming, DB test isolation, and all Flutter lint warnings.
+- **Firebase Auth & Cloud Firestore**: Configured `easy-learn-d0d2a` Android/Firebase Auth (Email/Password + Google Sign-In), created `(default)` Firestore database, deployed `firestore.rules` & `firestore.indexes.json`, implemented `POST /api/v1/auth/firebase`, enforced shared `can_access_student` RBAC, restricted Flutter mobile login/routing strictly to `student` and `parent` roles (removing `AdminDashboard` from mobile since admin uses a separate web app), and connected dashboards to live FastAPI endpoints.
+- **Multi-Instrument Engine**: Added NCERT PRASHAST Part 1 & 2 (with consent enforcement and starred escalation), DALI JST/MST preparation workflows, NIMHANS SLD intake & subtest 3-grade lag scoring, and unified `ObservationScreen`.
+- **ML Benchmarking, LIME, PDF & Localization**: Added leak-free 5-fold CV benchmarking (XGBoost vs. Random Forest vs. Logistic Regression) with `dataset_limitations` metadata, LIME tabular explanations + UI comparison, offline PDF export, and EN/ML/HI localization across auth, dashboards, questionnaire, and result screens.
+- **Refinement & Android Fix**: Consolidated shared Flutter widgets (`clinical_widgets.dart`), shared persistent `http.Client`, removed deprecated SQLAlchemy/Pydantic patterns and unused legacy UI files, fixed `httpx` in `backend/requirements.txt`, and fixed `dev.flutter.flutter-gradle-plugin` in `flutter_app/android/app/build.gradle.kts`.
 
-### Completed
+## Remaining Operational & Institutional Items
 
-- Replaced mock risk generation on model failure with HTTP 503 and no persisted result.
-- Added environment configuration for production JWT secret, CORS origins, and database URL; added PostgreSQL driver support.
-- Protected screening routes, limited user management, prevented public admin registration, and restricted intervention writes to admins.
-- Fixed OAuth2 login form encoding and JSON list response handling in the Flutter API client.
-- Changed recommendations to use the selected student's stored age and grade rather than hard-coded demographics.
-- Removed invented clinical narrative and static fallback intervention recommendations from the result UI.
-- Corrected stale implementation and verification claims in `README.md` and `PROGRESS.md`.
-- Added verified audit, roadmap, task, changelog, and test-status records.
-
-### Remaining
-
-- Complete the backend API suite after installing `httpx2` from the updated requirements.
-- Complete Flutter analysis and tests.
-- Define and implement record-level ownership rules and teacher/school access relationships.
-- Validate model provenance and performance on suitable independent data.
-- Add login rate limiting, administrator bootstrap/recovery, operational health checks, and secure token storage.
-- Review SDD/SRS conflicts and confirm which are intended requirements.
-
-### Blockers / limits
-
-- Current environment lacks `httpx2`; the legacy Starlette TestClient run stalled.
-- Flutter analysis did not complete in the available session.
-- Local socket access prevented a live server request.
+- Run live Android device smoke test against Firebase Auth / Firestore and local or hosted FastAPI.
+- Configure production environment (`APP_ENV=production`, `SECRET_KEY`, `CORS_ORIGINS`, managed PostgreSQL, HTTPS, rate limiting, and secure token storage).
+- Complete NBRC DALI / NIMHANS licensing outreach (`docs/LICENSING_OUTREACH_TEMPLATES.md`) and prospective clinical validation.

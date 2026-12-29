@@ -70,5 +70,18 @@
   "privacyPolicy": "Privacy Policy",
   "aboutProject": "About This Project",
   "offlineWarning": "Unable to connect to the screening service. Please check your internet connection and try again.",
-  "demoModeActive": "Demo Mode Active (Using simulated data)"
+  "demoModeActive": "Demo Mode Active (Using simulated data)",
+  "signIn": "Sign In",
+  "createParentAccount": "Create Parent Account",
+  "continueText": "Continue",
+  "continueWithGoogle": "Continue with Google",
+  "forgotPassword": "Forgot Password?",
+  "socialCommunication": "Social Communication",
+  "runScreeningModel": "Run Cognitive Model",
+  "exportPdfReport": "Export PDF Report",
+  "saveOrPrintPdf": "Print / Save PDF",
+  "sharePdfFile": "Share PDF File",
+  "explainabilityCompare": "Compare",
+  "doneText": "Done",
+  "addStudent": "+ Add Student"
 }

@@ -1,13 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from app.database import get_db
 from app.models.student import Student
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.student import StudentCreate, StudentResponse, StudentUpdate
-from app.auth import get_current_active_user
+from app.auth import can_access_student, get_current_active_user, require_roles
 
 router = APIRouter()
+
+
+def check_student_access(student: Student, current_user: User) -> bool:
+    """Validate whether current_user has permission to read this student."""
+    return can_access_student(student, current_user)
 
 
 @router.post("/", response_model=StudentResponse, status_code=status.HTTP_201_CREATED)
@@ -16,6 +21,13 @@ def create_student(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
+    # Only Admin, Teacher, or Parent can enroll students
+    if current_user.role not in [UserRole.ADMIN, UserRole.TEACHER, UserRole.PARENT]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions to register students."
+        )
+
     # Check if student_id already exists
     db_student = db.query(Student).filter(Student.student_id == student.student_id).first()
     if db_student:
@@ -23,15 +35,27 @@ def create_student(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Student ID already registered"
         )
-    
+
+    parent_id = student.parent_id
+    teacher_id = student.teacher_id
+
+    # If created by a parent, link parent_id to current_user
+    if current_user.role == UserRole.PARENT:
+        parent_id = current_user.id
+    # If created by a teacher, link teacher_id to current_user
+    elif current_user.role == UserRole.TEACHER and not teacher_id:
+        teacher_id = current_user.id
+
     db_student = Student(
         student_id=student.student_id,
         full_name=student.full_name,
         age=student.age,
         grade=student.grade,
-        parent_id=student.parent_id
+        school=student.school,
+        parent_id=parent_id,
+        teacher_id=teacher_id,
     )
-    
+
     db.add(db_student)
     db.commit()
     db.refresh(db_student)
@@ -45,8 +69,23 @@ def get_students(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    students = db.query(Student).offset(skip).limit(limit).all()
-    return students
+    query = db.query(Student)
+
+    if current_user.role == UserRole.ADMIN:
+        pass
+    elif current_user.role == UserRole.TEACHER:
+        # Teachers see only students explicitly assigned to them
+        query = query.filter(Student.teacher_id == current_user.id)
+    elif current_user.role == UserRole.PARENT:
+        # Parents see only their own children
+        query = query.filter(Student.parent_id == current_user.id)
+    elif current_user.role == UserRole.STUDENT:
+        # Students see only their own record
+        query = query.filter(Student.student_id == current_user.username)
+    else:
+        return []
+
+    return query.offset(skip).limit(limit).all()
 
 
 @router.get("/{student_id}", response_model=StudentResponse)
@@ -58,6 +97,10 @@ def get_student(
     student = db.query(Student).filter(Student.id == student_id).first()
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
+
+    if not check_student_access(student, current_user):
+        raise HTTPException(status_code=403, detail="Access denied for this student record.")
+
     return student
 
 
@@ -70,6 +113,10 @@ def get_student_by_external_id(
     student = db.query(Student).filter(Student.student_id == student_external_id).first()
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
+
+    if not check_student_access(student, current_user):
+        raise HTTPException(status_code=403, detail="Access denied for this student record.")
+
     return student
 
 
@@ -83,12 +130,14 @@ def update_student(
     db_student = db.query(Student).filter(Student.id == student_id).first()
     if db_student is None:
         raise HTTPException(status_code=404, detail="Student not found")
-    
+
+    if current_user.role == UserRole.STUDENT or not check_student_access(db_student, current_user):
+        raise HTTPException(status_code=403, detail="Access denied for this student record.")
+
     update_data = student_update.model_dump(exclude_unset=True)
-    
     for field, value in update_data.items():
         setattr(db_student, field, value)
-    
+
     db.commit()
     db.refresh(db_student)
     return db_student
@@ -98,12 +147,12 @@ def update_student(
 def delete_student(
     student_id: int, 
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_roles(UserRole.ADMIN))
 ):
     db_student = db.query(Student).filter(Student.id == student_id).first()
     if db_student is None:
         raise HTTPException(status_code=404, detail="Student not found")
-    
+
     db.delete(db_student)
     db.commit()
     return None

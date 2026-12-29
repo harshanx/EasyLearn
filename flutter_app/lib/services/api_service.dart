@@ -4,28 +4,29 @@ import 'api_config.dart';
 import 'auth_service.dart';
 
 class ApiService {
+  static final http.Client _sharedClient = http.Client();
   final http.Client _client;
   final AuthService _authService;
-  
-  ApiService({http.Client? client, AuthService? authService}) 
-      : _client = client ?? http.Client(),
-        _authService = authService ?? AuthService();
-  
-  // Get headers with authorization
+  final bool _ownsClient;
+
+  ApiService({http.Client? client, AuthService? authService})
+      : _client = client ?? _sharedClient,
+        _authService = authService ?? AuthService(),
+        _ownsClient = client != null;
+
   Future<Map<String, String>> _getHeaders({bool includeAuth = true}) async {
     final headers = {'Content-Type': 'application/json'};
-    
+
     if (includeAuth) {
       final token = await _authService.getToken();
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
       }
     }
-    
+
     return headers;
   }
-  
-  // Generic GET request
+
   Future<dynamic> get(String endpoint, {bool requireAuth = true}) async {
     try {
       final headers = await _getHeaders(includeAuth: requireAuth);
@@ -35,15 +36,18 @@ class ApiService {
             headers: headers,
           )
           .timeout(Duration(seconds: ApiConfig.timeoutDuration));
-      
+
       return _handleResponse(response);
     } catch (e) {
       throw _handleError(e);
     }
   }
-  
-  // Generic POST request
-  Future<dynamic> post(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) async {
+
+  Future<dynamic> post(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requireAuth = true,
+  }) async {
     try {
       final headers = await _getHeaders(includeAuth: requireAuth);
       final response = await _client
@@ -53,24 +57,27 @@ class ApiService {
             body: body != null ? jsonEncode(body) : null,
           )
           .timeout(Duration(seconds: ApiConfig.timeoutDuration));
-      
+
       return _handleResponse(response);
     } catch (e) {
       throw _handleError(e);
     }
   }
 
-  // OAuth2PasswordRequestForm endpoints require URL-encoded form fields.
   Future<Map<String, dynamic>> postForm(
     String endpoint, {
     required Map<String, String> fields,
     bool requireAuth = false,
   }) async {
     try {
-      final headers = <String, String>{'Content-Type': 'application/x-www-form-urlencoded'};
+      final headers = <String, String>{
+        'Content-Type': 'application/x-www-form-urlencoded',
+      };
       if (requireAuth) {
         final token = await _authService.getToken();
-        if (token != null && token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
+        if (token != null && token.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $token';
+        }
       }
       final response = await _client
           .post(
@@ -84,9 +91,12 @@ class ApiService {
       throw _handleError(e);
     }
   }
-  
-  // Generic PUT request
-  Future<Map<String, dynamic>> put(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) async {
+
+  Future<Map<String, dynamic>> put(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requireAuth = true,
+  }) async {
     try {
       final headers = await _getHeaders(includeAuth: requireAuth);
       final response = await _client
@@ -96,15 +106,17 @@ class ApiService {
             body: body != null ? jsonEncode(body) : null,
           )
           .timeout(Duration(seconds: ApiConfig.timeoutDuration));
-      
-      return _handleResponse(response);
+
+      return _handleResponse(response) as Map<String, dynamic>;
     } catch (e) {
       throw _handleError(e);
     }
   }
-  
-  // Generic DELETE request
-  Future<Map<String, dynamic>> delete(String endpoint, {bool requireAuth = true}) async {
+
+  Future<Map<String, dynamic>> delete(
+    String endpoint, {
+    bool requireAuth = true,
+  }) async {
     try {
       final headers = await _getHeaders(includeAuth: requireAuth);
       final response = await _client
@@ -113,14 +125,13 @@ class ApiService {
             headers: headers,
           )
           .timeout(Duration(seconds: ApiConfig.timeoutDuration));
-      
-      return _handleResponse(response);
+
+      return _handleResponse(response) as Map<String, dynamic>;
     } catch (e) {
       throw _handleError(e);
     }
   }
-  
-  // Handle HTTP response
+
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) {
@@ -130,20 +141,27 @@ class ApiService {
     } else if (response.statusCode == 401) {
       throw Exception('Unauthorized: Please login again');
     } else {
-      throw Exception('HTTP Error: ${response.statusCode} - ${response.body}');
+      String detail = response.body;
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['detail'] != null) {
+          detail = decoded['detail'].toString();
+        }
+      } catch (_) {}
+      throw Exception('HTTP ${response.statusCode}: $detail');
     }
   }
-  
-  // Handle errors
+
   Exception _handleError(dynamic error) {
     if (error is Exception) {
       return error;
     }
     return Exception('Unexpected error: $error');
   }
-  
-  // Close the client
+
   void dispose() {
-    _client.close();
+    if (_ownsClient) {
+      _client.close();
+    }
   }
 }

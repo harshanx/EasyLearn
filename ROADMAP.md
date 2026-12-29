@@ -1,37 +1,16 @@
 # Roadmap
 
-This roadmap is based on the source audit dated 2026-10-27. Status reflects inspected implementation and checks, not earlier progress claims.
+Updated 2026-12-29. Reflects completed Steps 1–4 and remaining production / clinical governance milestones.
 
-## P0 — Complete verification of current changes
+## Completed Phases
 
-- [ ] Install backend dependencies from `backend/requirements.txt`, including `httpx2`, then run the full backend suite.
-- [ ] Run `flutter analyze` and Flutter tests in an environment where the Flutter SDK can finish startup.
-- [ ] Exercise authenticated login, screening prediction, model-unavailable behavior, and recommendations against a local test database.
+- [x] **P0 — Verification & Test Isolation**: Isolated SQLite in-memory backend API/observation tests (`24/24`), Flutter analyzer (`No issues found!`), Flutter widget/PDF/l10n tests (`6/6`), and live Uvicorn HTTP E2E smoke test.
+- [x] **P1 — Auth, Hybrid Firestore & Record-Level RBAC**: Firebase Auth + Firestore `/users/{uid}` rules deployed on `easy-learn-d0d2a`; shared `can_access_student` ownership enforced across students, screenings, and observations.
+- [x] **P2 — Multi-Instrument Screening Workflows**: Integrated PRASHAST, DALI JST/MST preparation forms, NIMHANS SLD referral intake & 3-grade lag scoring, guardian consent records, and clinician review tracking.
+- [x] **P3 — ML Benchmarking, LIME, PDF & Multilingual UI**: Leak-free 5-fold CV benchmarking, SHAP + LIME comparison, dataset limitations disclosure, offline A4 PDF export, and English/Malayalam/Hindi screen wiring.
 
-## P1 — Privacy and access policy
+## Next Milestones (Production & Clinical Readiness)
 
-- [ ] Decide which users may access each student and screening record.
-- [ ] Add teacher/class/school and student-account associations if required by the confirmed policy.
-- [ ] Enforce ownership and role rules on list, detail, create, update, and delete operations.
-- [ ] Add tests for unauthorized, cross-owner, and permitted access paths.
-
-## P2 — Model validation and data governance
-
-- [ ] Replace the machine-specific dataset path with configured, reproducible data handling.
-- [ ] Record dataset source, consent/licensing status, preprocessing, and model version provenance.
-- [ ] Review feature/label construction and evaluate on independent, representative data.
-- [ ] Evaluate calibration, age coverage, subgroup performance, and limitations with qualified education/health reviewers.
-- [ ] Present screening output as non-diagnostic decision support.
-
-## P3 — Production operations
-
-- [ ] Add login rate limiting, administrator bootstrap/recovery, structured logging, and operational health checks.
-- [ ] Move mobile tokens to secure platform storage.
-- [ ] Provision and exercise the selected production database and deployment environment.
-- [ ] Configure HTTPS, production API URL, backup/restore, and monitoring.
-- [ ] Build and verify supported Flutter release targets.
-
-## P4 — Documentation and requirements reconciliation
-
-- [ ] Review `SDD_EasyLearn.md` and `SRS_EasyLearn.md` with the project owner; do not treat conflicting design text as implemented behavior.
-- [ ] Update the confirmed design and requirements documents after intent is resolved.
+- [ ] **Clinical & IP Governance**: Obtain NBRC DALI and NIMHANS licensing permissions and run prospective clinical validation on independent pediatric cohorts.
+- [ ] **Production Operations**: Provision managed PostgreSQL, HTTPS reverse proxy, `SECRET_KEY` + strict `CORS_ORIGINS`, login rate limiting, audit logging, and `flutter_secure_storage`.
+- [ ] **Device & Release Packaging**: Test release-signed APK (`google-services.json` + release SHA-1/SHA-256) on target Android hardware and reconcile `SDD_EasyLearn.md` / `SRS_EasyLearn.md` with confirmed hybrid architecture.

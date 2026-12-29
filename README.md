@@ -1,6 +1,6 @@
 # AI-Based Learning Difficulty Screening & Explainable Intervention Support Platform
 
-> **Current implementation note (verified 2026-10-27):** Several phase-by-phase sections below are historical setup notes and may be stale. The current backend runs model-backed screening with SHAP from bundled joblib artifacts; if inference fails, the API returns HTTP 503 and does not save a fabricated result. SQLite is the default database; set `DATABASE_URL` to use PostgreSQL. Production startup requires `APP_ENV=production`, `SECRET_KEY`, and explicit `CORS_ORIGINS` values. See `PROJECT_AUDIT.md`, `ROADMAP.md`, and `TESTING.md` for verified status and remaining limitations.
+> **Current implementation note (updated 2026-12-29):** Several phase-by-phase sections below are historical setup notes. The current platform uses **Firebase Auth + Cloud Firestore (`/users/{uid}` role rules deployed on `easy-learn-d0d2a`)** paired with the **FastAPI + SQLAlchemy** backend (SQLite default; PostgreSQL supported via `DATABASE_URL`). `/api/v1/screenings/predict` runs `XGBoostClassifier` (`v20261229_153950`) with both TreeSHAP and LIME explanations (failing closed with HTTP 503 if unavailable), alongside PRASHAST, DALI, and NIMHANS screening/lag APIs, EN/ML/HI localization, and offline PDF report export. See `PROGRESS.md`, `ROADMAP.md`, `TESTING.md`, and `docs/LICENSING_OUTREACH_TEMPLATES.md` for verified checks and clinical/production prerequisites.
 
 An academic final-year project designed to identify student learning difficulties through machine learning analysis and support parents and educators with individualized learning activity suggestions and Explainable AI (XAI) justifications.
 
@@ -87,10 +87,9 @@ The workspace is organized into discrete components:
    flutter run -d chrome
    ```
 
-### Demo Mode Usage
-During Phase 1, the app runs in **Demo Mode**. 
-On the **Login Screen**, you will see a **DEMO ROLE BYPASS** panel. Click any of the role cards (Parent, Teacher, Student, Admin) to instantly bypass password authentication and view the respective dashboard layout configured with mock data.
-To change languages, toggle dark mode, or scale fonts, click the gear icon in the top-right of any dashboard to open the settings.
+### Authentication Usage (Historical Demo Mode Replaced)
+Demo bypass buttons have been removed. Sign in using Firebase Email/Password, Google Sign-In, or Parent self-registration on the Login Screen (or test local backend routes with seeded credentials from `backend/seed_data.py` during development).
+To change languages (`EN`, `ML`, `HI`), toggle dark mode, or scale fonts, click the gear icon in the top-right of any dashboard to open Settings.
 
 ---
 

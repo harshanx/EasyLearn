@@ -12,7 +12,9 @@ pandas
 numpy
 xgboost
 shap
+lime
 joblib
 email-validator
-httpx2
+firebase-admin
+httpx
 

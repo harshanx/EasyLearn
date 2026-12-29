@@ -30,14 +30,23 @@ class ScreeningService {
   Future<Map<String, dynamic>> predictScreening({
     required String studentId,
     required Map<String, double> features,
+    List<String>? clinicalTags,
   }) async {
     return await _apiService.post(
       ApiConfig.predictEndpoint,
       body: {
         'student_id': studentId,
         'features': features,
+        if (clinicalTags != null && clinicalTags.isNotEmpty)
+          'clinical_tags': clinicalTags,
       },
     );
+  }
+
+  // Get ML model benchmark comparison & limitations metadata
+  Future<Map<String, dynamic>> getModelInfo() async {
+    final res = await _apiService.get('${ApiConfig.screeningsEndpoint}/model-info');
+    return (res as Map<String, dynamic>?) ?? {};
   }
   
   // Get all screenings

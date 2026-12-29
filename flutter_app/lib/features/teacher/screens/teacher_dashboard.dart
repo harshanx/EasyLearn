@@ -1,74 +1,39 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../providers/settings_provider.dart';
-import '../../screening/screens/screening_questionnaire_screen.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/screening_service.dart';
+import '../../../services/student_service.dart';
+import '../../../shared/widgets/clinical_widgets.dart';
+import '../../screening/screens/observation_screen.dart';
 
 class TeacherDashboard extends ConsumerStatefulWidget {
-  const TeacherDashboard({Key? key}) : super(key: key);
+  const TeacherDashboard({super.key});
 
   @override
   ConsumerState<TeacherDashboard> createState() => _TeacherDashboardState();
 }
 
 class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
-  String _selectedFilter = 'all';
-  String _searchQuery = '';
+  final _studentService = StudentService();
+  final _screeningService = ScreeningService();
+  final _authService = AuthService();
   final _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _students = [
-    {
-      'id': 'STU001',
-      'name': 'Rohan V.',
-      'roll': '#12',
-      'grade': '4th Std',
-      'category': 'elevated',
-      'riskLevel': 'Elevated',
-      'riskScore': 0.85,
-      'statusLabel': 'Elevated Risk • Dyslexia',
-    },
-    {
-      'id': 'STU002',
-      'name': 'Ananya Nair',
-      'roll': '#04',
-      'grade': '4th Std',
-      'category': 'moderate',
-      'riskLevel': 'Moderate',
-      'riskScore': 0.55,
-      'statusLabel': 'Moderate • Attention',
-    },
-    {
-      'id': 'STU003',
-      'name': 'Aarav Sharma',
-      'roll': '#14',
-      'grade': '4th Std',
-      'category': 'elevated',
-      'riskLevel': 'Elevated',
-      'riskScore': 0.89,
-      'statusLabel': 'Elevated Support Advised',
-    },
-    {
-      'id': 'STU004',
-      'name': 'Kavya Patel',
-      'roll': '#22',
-      'grade': '4th Std',
-      'category': 'moderate',
-      'riskLevel': 'Mild',
-      'riskScore': 0.32,
-      'statusLabel': 'Mild • Spatial Reasoning',
-    },
-    {
-      'id': 'STU005',
-      'name': 'Dev Menon',
-      'roll': '#08',
-      'grade': '4th Std',
-      'category': 'pending',
-      'riskLevel': 'None',
-      'riskScore': 0.12,
-      'statusLabel': 'On Track • Low Risk',
-    },
-  ];
+  String _selectedFilter = 'all';
+  String _searchQuery = '';
+  bool _isLoading = true;
+  String? _error;
+  List<Map<String, dynamic>> _students = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboardData();
+  }
 
   @override
   void dispose() {
@@ -76,26 +41,168 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
     super.dispose();
   }
 
-  void _logout() {
-    ref.read(settingsProvider.notifier).setLoggedInRole(null);
-    Navigator.pushReplacementNamed(context, '/login');
+  Future<void> _loadDashboardData() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final students = await _studentService.getStudents();
+      final screenings = await _screeningService.getScreenings();
+
+      final latestByStudentDbId = <int, Map<String, dynamic>>{};
+      for (final s in screenings) {
+        final sid = s['student_id'];
+        if (sid is int) {
+          final existing = latestByStudentDbId[sid];
+          if (existing == null || ((s['id'] as int? ?? 0) > (existing['id'] as int? ?? 0))) {
+            latestByStudentDbId[sid] = s;
+          }
+        }
+      }
+
+      final enriched = students.map((st) {
+        final dbId = st['id'] as int?;
+        final latest = dbId != null ? latestByStudentDbId[dbId] : null;
+        final risk = (latest?['risk_level'] ?? 'Pending').toString();
+        final normRisk = risk.toLowerCase();
+        final category = (normRisk == 'elevated')
+            ? 'elevated'
+            : (normRisk == 'moderate' || normRisk == 'mild')
+                ? 'moderate'
+                : (latest == null)
+                    ? 'pending'
+                    : 'none';
+
+        return {
+          ...st,
+          'riskLevel': risk,
+          'category': category,
+          'hasScreening': latest != null,
+        };
+      }).toList();
+
+      if (mounted) {
+        setState(() {
+          _students = enriched;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _isLoading = false;
+        });
+      }
+    }
   }
 
-  void _openScreeningForStudent(Map<String, dynamic> student) {
-    Navigator.push(
-      context,
-      CupertinoPageRoute(
-        builder: (_) => ScreeningQuestionnaireScreen(
-          studentId: student['id'] as String,
-          studentName: student['name'] as String,
-          grade: student['grade'] as String,
+  Future<void> _logout() async {
+    await _authService.signOut();
+    await ref.read(settingsProvider.notifier).setLoggedInRole(null);
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, '/login');
+    }
+  }
+
+  Future<void> _openAddStudentDialog() async {
+    final idCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final ageCtrl = TextEditingController(text: '9');
+    final gradeCtrl = TextEditingController(text: '4');
+    final schoolCtrl = TextEditingController();
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Assign Student'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: idCtrl,
+                decoration: const InputDecoration(labelText: 'Student ID (e.g. STU004)'),
+              ),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+              ),
+              TextField(
+                controller: ageCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Age'),
+              ),
+              TextField(
+                controller: gradeCtrl,
+                decoration: const InputDecoration(labelText: 'Class / Grade'),
+              ),
+              TextField(
+                controller: schoolCtrl,
+                decoration: const InputDecoration(labelText: 'School (optional)'),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final sid = idCtrl.text.trim();
+              final name = nameCtrl.text.trim();
+              if (sid.isEmpty || name.isEmpty) return;
+              try {
+                await _studentService.createStudent(
+                  studentId: sid,
+                  fullName: name,
+                  age: int.tryParse(ageCtrl.text.trim()),
+                  grade: gradeCtrl.text.trim().isEmpty ? null : gradeCtrl.text.trim(),
+                  school: schoolCtrl.text.trim().isEmpty ? null : schoolCtrl.text.trim(),
+                );
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx, true);
+              } catch (e) {
+                if (dialogCtx.mounted) {
+                  ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                    SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                  );
+                }
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
+
+    idCtrl.dispose();
+    nameCtrl.dispose();
+    ageCtrl.dispose();
+    gradeCtrl.dispose();
+    schoolCtrl.dispose();
+
+    if (created == true) {
+      await _loadDashboardData();
+    }
+  }
+
+  Future<void> _openScreeningForStudent(Map<String, dynamic> student) async {
+    await Navigator.push(
+      context,
+      CupertinoPageRoute(
+        builder: (_) => ObservationScreen(initialStudent: student),
+      ),
+    );
+    await _loadDashboardData();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bg = isDark ? AppTheme.darkBackground : const Color(0xFFFFFFFF);
@@ -105,11 +212,17 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
     final textMuted = isDark ? AppTheme.ashGray : const Color(0xFF666666);
     final textSubtle = isDark ? AppTheme.slateGray : const Color(0xFFA1A1A6);
 
-    final filteredList = _students.where((student) {
-      final matchesSearch = student['name'].toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          student['id'].toLowerCase().contains(_searchQuery.toLowerCase());
-      if (!matchesSearch) return false;
+    final screenedCount = _students.where((s) => s['hasScreening'] == true).length;
+    final elevatedCount = _students.where((s) => s['category'] == 'elevated').length;
+    final moderateCount = _students.where((s) => s['category'] == 'moderate').length;
+    final pendingCount = _students.where((s) => s['category'] == 'pending').length;
 
+    final filteredList = _students.where((student) {
+      final name = (student['full_name'] ?? '').toString().toLowerCase();
+      final extId = (student['student_id'] ?? '').toString().toLowerCase();
+      final matchesSearch = name.contains(_searchQuery.toLowerCase()) ||
+          extId.contains(_searchQuery.toLowerCase());
+      if (!matchesSearch) return false;
       if (_selectedFilter == 'all') return true;
       return student['category'] == _selectedFilter;
     }).toList();
@@ -117,10 +230,10 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
     return Scaffold(
       backgroundColor: bg,
       appBar: CupertinoNavigationBar(
-        backgroundColor: bg.withOpacity(0.9),
+        backgroundColor: bg.withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: border, width: 0.5)),
         middle: Text(
-          "CLASSROOM 4-B",
+          l10n.teacher.toUpperCase(),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -133,285 +246,375 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
           children: [
             CupertinoButton(
               padding: EdgeInsets.zero,
-              child: Icon(CupertinoIcons.gear, color: fg, size: 22),
-              onPressed: () => Navigator.pushNamed(context, '/settings'),
+              onPressed: _openAddStudentDialog,
+              child: Icon(CupertinoIcons.person_add, color: fg, size: 22),
             ),
             CupertinoButton(
               padding: EdgeInsets.zero,
-              child: Icon(CupertinoIcons.arrow_right_square, color: fg, size: 22),
+              onPressed: () => Navigator.pushNamed(context, '/settings'),
+              child: Icon(CupertinoIcons.gear, color: fg, size: 22),
+            ),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
               onPressed: _logout,
+              child: Icon(CupertinoIcons.arrow_right_square, color: fg, size: 22),
             ),
           ],
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          children: [
-            // Header Info
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'CLASSROOM MANAGEMENT',
+        child: RefreshIndicator(
+          onRefresh: _loadDashboardData,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.myStudents.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_students.length} Assigned Learners',
+                        style: TextStyle(fontSize: 13, color: textMuted),
+                      ),
+                    ],
+                  ),
+                  CupertinoButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    color: surface,
+                    borderRadius: BorderRadius.circular(9999),
+                    minimumSize: Size.zero,
+                    onPressed: _openAddStudentDialog,
+                    child: Text(
+                      l10n.addStudent,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        color: textMuted,
+                        color: fg,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'St. Mary\'s Academy • 28 Learners',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: textMuted,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              Row(
+                children: [
+                  _metricBox(
+                    'Screened',
+                    '$screenedCount/${_students.length}',
+                    'Completed',
+                    surface,
+                    border,
+                    textMuted,
+                    fg,
+                  ),
+                  const SizedBox(width: 8),
+                  _metricBox(
+                    'Priority',
+                    '$elevatedCount',
+                    'Elevated',
+                    surface,
+                    border,
+                    textMuted,
+                    fg,
+                    isAlert: elevatedCount > 0,
+                  ),
+                  const SizedBox(width: 8),
+                  _metricBox(
+                    'Pending',
+                    '$pendingCount',
+                    'Not Screened',
+                    surface,
+                    border,
+                    textMuted,
+                    fg,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              Container(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: border, width: 0.5),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  style: TextStyle(fontSize: 14, color: fg),
+                  decoration: InputDecoration(
+                    hintText: l10n.searchStudent,
+                    hintStyle: TextStyle(fontSize: 14, color: textSubtle),
+                    prefixIcon: Icon(CupertinoIcons.search, size: 18, color: textMuted),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    _filterChip('all', 'All (${_students.length})', surface, fg, bg, border),
+                    const SizedBox(width: 8),
+                    _filterChip('elevated', 'Elevated ($elevatedCount)', surface, fg, bg, border),
+                    const SizedBox(width: 8),
+                    _filterChip('moderate', 'Moderate/Mild ($moderateCount)', surface, fg, bg, border),
+                    const SizedBox(width: 8),
+                    _filterChip('pending', 'Pending ($pendingCount)', surface, fg, bg, border),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              Text(
+                l10n.studentList.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: textMuted,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CupertinoActivityIndicator(),
+                  ),
+                )
+              else if (_error != null)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: border, width: 0.5),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_error!, style: TextStyle(color: fg, fontSize: 13)),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _loadDashboardData,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (filteredList.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: border, width: 0.5),
+                  ),
+                  child: Text(
+                    'No assigned students found. Tap "+ Add Student" to create a student profile.',
+                    style: TextStyle(fontSize: 13, color: textMuted),
+                  ),
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: border, width: 0.5),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: filteredList.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final student = entry.value;
+                      final isLast = index == filteredList.length - 1;
+                      final fullName = (student['full_name'] ?? 'Student').toString();
+                      final initials = fullName
+                          .trim()
+                          .split(RegExp(r'\s+'))
+                          .where((e) => e.isNotEmpty)
+                          .map((e) => e[0])
+                          .take(2)
+                          .join()
+                          .toUpperCase();
+
+                      return Column(
+                        children: [
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14),
+                            onPressed: () => _openScreeningForStudent(student),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: border,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      initials.isEmpty ? 'ST' : initials,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: fg,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              fullName,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                color: fg,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            '${student['student_id']} • Gr ${student['grade'] ?? '-'}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      MonochromeRiskBadge(
+                                        riskLevel: student['riskLevel'].toString(),
+                                        isDark: isDark,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(CupertinoIcons.chevron_right,
+                                    size: 16, color: textSubtle),
+                              ],
+                            ),
+                          ),
+                          if (!isLast)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 64),
+                              child: Divider(color: border, height: 1, thickness: 0.5),
+                            ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+              const SizedBox(height: 28),
+
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: border, width: 0.5),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: border,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        CupertinoIcons.doc_checkmark,
+                        size: 20,
+                        color: fg,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Observation & Intake Forms',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
+                          ),
+                          Text(
+                            'Record structured classroom observations',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      color: fg,
+                      borderRadius: BorderRadius.circular(9999),
+                      minimumSize: Size.zero,
+                      onPressed: () => Navigator.push(
+                        context,
+                        CupertinoPageRoute(
+                            builder: (_) => const ObservationScreen()),
+                      ),
+                      child: Text(
+                        'Start Screen',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: bg),
                       ),
                     ),
                   ],
                 ),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: fg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '4B',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: bg,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Metric Overview Inset Mosaic (3 columns)
-            Row(
-              children: [
-                _metricBox('Screened', '24/28', '85% Complete', surface, border, textMuted, fg),
-                const SizedBox(width: 8),
-                _metricBox('Priority', '3', 'Review Needed', surface, border, textMuted, fg, isAlert: true),
-                const SizedBox(width: 8),
-                _metricBox('Sessions', '11', '+2 this week', surface, border, textMuted, fg),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Search Bar
-            Container(
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: border, width: 0.5),
               ),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (val) => setState(() => _searchQuery = val),
-                style: TextStyle(fontSize: 14, color: fg),
-                decoration: InputDecoration(
-                  hintText: 'Search student name or roll #...',
-                  hintStyle: TextStyle(fontSize: 14, color: textSubtle),
-                  prefixIcon: Icon(CupertinoIcons.search, size: 18, color: textMuted),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Status Filter Chips
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  _filterChip('all', 'All (28)', surface, fg, bg, border),
-                  const SizedBox(width: 8),
-                  _filterChip('elevated', 'Elevated (3)', surface, fg, bg, border),
-                  const SizedBox(width: 8),
-                  _filterChip('moderate', 'Moderate (5)', surface, fg, bg, border),
-                  const SizedBox(width: 8),
-                  _filterChip('pending', 'Pending (4)', surface, fg, bg, border),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Learner Directory Roster
-            Text(
-              "LEARNER DIRECTORY",
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.0,
-                color: textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: border, width: 0.5),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: filteredList.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final student = entry.value;
-                  final isLast = index == filteredList.length - 1;
-
-                  return Column(
-                    children: [
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        onPressed: () => _openScreeningForStudent(student),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: border,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  student['name'].split(' ').map((e) => e[0]).take(2).join(),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: fg,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        student['name'] as String,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: fg,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        student['roll'] as String,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  _buildRiskBadge(student['riskLevel'] as String, isDark),
-                                ],
-                              ),
-                            ),
-                            Icon(CupertinoIcons.chevron_right, size: 16, color: textSubtle),
-                          ],
-                        ),
-                      ),
-                      if (!isLast)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 64),
-                          child: Divider(color: border, height: 1, thickness: 0.5),
-                        ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Start Screening Queue Action Banner
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: border, width: 0.5),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: border,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      CupertinoIcons.doc_checkmark,
-                      size: 20,
-                      color: fg,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Screening Queue',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: fg,
-                          ),
-                        ),
-                        Text(
-                          '4 learners awaiting diagnostics',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    color: fg,
-                    borderRadius: BorderRadius.circular(9999),
-                    minSize: 0,
-                    onPressed: () => _openScreeningForStudent(_students.first),
-                    child: Text(
-                      'Start Screen',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: bg),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _metricBox(String label, String value, String sub, Color surface, Color border, Color textMuted, Color fg, {bool isAlert = false}) {
+  Widget _metricBox(String label, String value, String sub, Color surface,
+      Color border, Color textMuted, Color fg,
+      {bool isAlert = false}) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -455,7 +658,8 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
     );
   }
 
-  Widget _filterChip(String filterKey, String label, Color surface, Color fg, Color bg, Color border) {
+  Widget _filterChip(String filterKey, String label, Color surface, Color fg,
+      Color bg, Color border) {
     final isSelected = _selectedFilter == filterKey;
     return GestureDetector(
       onTap: () => setState(() => _selectedFilter = filterKey),
@@ -476,49 +680,6 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
             fontWeight: FontWeight.w600,
             color: isSelected ? bg : fg,
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRiskBadge(String riskLevel, bool isDark) {
-    final normRisk = riskLevel.trim().toLowerCase();
-    Color bg;
-    Color fg;
-    Border? border;
-
-    if (normRisk == 'none' || normRisk == 'baseline' || normRisk == 'low') {
-      bg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-      fg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      border = Border.all(color: fg, width: 1);
-    } else if (normRisk == 'mild') {
-      bg = isDark ? const Color(0xFF333333) : const Color(0xFFE5E5EA);
-      fg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      border = null;
-    } else if (normRisk == 'moderate') {
-      bg = isDark ? const Color(0xFF666666) : const Color(0xFF555555);
-      fg = const Color(0xFFFFFFFF);
-      border = null;
-    } else {
-      bg = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
-      fg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-      border = null;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: border,
-      ),
-      child: Text(
-        riskLevel.toUpperCase(),
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: fg,
-          letterSpacing: 0.5,
         ),
       ),
     );

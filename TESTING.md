@@ -1,20 +1,20 @@
 # Testing and Verification
 
-Updated 2026-10-27. Results below describe checks actually performed for the audit follow-up.
+Updated 2026-12-29. Results below reflect checks executed directly against the current workspace.
 
 | Check | Result | Notes |
 |---|---|---|
-| Python syntax compilation | Passed | Changed backend modules compiled with `py_compile`. |
-| ML predictor unit tests | Passed: 4 tests | Model load, prediction output, class probabilities, and top-feature selection. |
-| Backend API unit tests | Incomplete | TestClient emitted a Starlette warning that the installed `httpx` fallback is deprecated and stalled at `test_health`. `httpx2` is now in `requirements.txt` but was not installed in this environment. |
-| Flutter `analyze` | Inconclusive | Command remained running without output and was interrupted. |
-| Local HTTP runtime | Not verified | The environment denied local socket access when attempting to reach Uvicorn. |
-| PostgreSQL connection | Not verified | Driver/configuration support was added; no PostgreSQL instance or credentials were available. |
-| Git whitespace check | Existing findings | `git diff --check` reports trailing whitespace in the pre-existing working-tree edits to `login_screen.dart` and `settings_screen.dart`; those unrelated lines were left untouched. |
+| Python bytecode compile | Passed (`0`) | `python -m compileall -q app ml tests init_db.py` in `backend/`. |
+| Backend unit tests | Passed: **24/24** (`1.218s`) | `python -W default -m unittest discover -s tests -v` (`test_api.py`, `test_observations.py`, `test_predictor.py`); isolated in-memory SQLite DB with mocked auth/Firebase checks; zero SQLAlchemy/Pydantic warnings from app code. |
+| Live FastAPI HTTP E2E smoke test | Passed (`0`) | Seeded temporary SQLite DB + live `uvicorn app.main:app` on `127.0.0.1:8011` verified `/health`, teacher/parent/admin login, `/students/`, `/screenings/predict` (SHAP + LIME), `/screenings/model-info`, `/interventions/recommend`, PRASHAST/NIMHANS `/observations/instruments`, consent, session submit, subtest `lag_3_grades` flagging, clinician review, and parent read. |
+| ML benchmarking & LIME | Passed (`v20261229_153950`) | `python ml/train_model.py` ran leak-free 5-fold CV and hold-out benchmarking across XGBoost (`99.95%` test / `100.00%` CV), Random Forest (`100.00%`), and Logistic Regression (`100.00%`); saved `lime_background.joblib` and `benchmark_report.json` with synthetic-cohort caveats. |
+| Flutter static analysis | Passed (`0` — `No issues found!`) | `flutter analyze` in `flutter_app/`. |
+| Flutter widget & PDF tests | Passed: **7/7** (`0`) | `flutter test` covering Settings persistence, English & Malayalam localization switching, SHAP/LIME/Compare UI switching, offline `ScreeningResultScreen.buildPdfBytes` `%PDF-` output, and mobile role restriction (`student`/`parent` only; blocks `admin`/`teacher`). |
+| Flutter Android Debug APK | Passed (`0`) | `flutter build apk --debug` built `flutter_app/build/app/outputs/flutter-apk/app-debug.apk` cleanly (`159.5s`) with Firebase Auth, Cloud Firestore, Google Sign-In, `printing`/`pdf`, and Kotlin `2.4.0`. |
+| Cloud Firestore Rules & Indexes | Deployed (`0`) | Provisioned `(default)` Cloud Firestore database on `easy-learn-d0d2a`, compiled `firestore.rules`, and deployed `firestore.rules` + `firestore.indexes.json`. |
 
-## Required follow-up
+## Remaining Live Checks (Outside Automated Sandbox)
 
-1. Run `python -m pip install -r requirements.txt` in `backend/`.
-2. Run `python -m unittest discover -s tests -v` in `backend/` and record the complete summary.
-3. Run `flutter pub get`, `flutter analyze`, and `flutter test` in `flutter_app/`.
-4. Verify authenticated end-to-end API flows using an isolated test database and an environment that permits local HTTP connections.
+1. Interactive sign-in (Google Sign-In / Email-Password) and live FastAPI networking on a physical Android device or emulator (no Android emulator/device currently attached).
+2. Live PostgreSQL deployment check when provisioning production hosting (`DATABASE_URL`).
+3. Prospective clinical validation and institutional licensing review with NBRC (`dalinbrc@gmail.com`) and NIMHANS (`publicn@nimhans.ac.in` / `publication@nimhans.net`).

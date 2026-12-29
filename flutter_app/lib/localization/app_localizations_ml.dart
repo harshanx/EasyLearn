@@ -205,4 +205,43 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get demoModeActive =>
       'ഡെമോ മോഡ് സജീവം (സിമുലേഷൻ ഡാറ്റ ഉപയോഗിക്കുന്നു)';
+
+  @override
+  String get signIn => 'സൈൻ ഇൻ';
+
+  @override
+  String get createParentAccount => 'രക്ഷിതാവിന്റെ അക്കൗണ്ട്';
+
+  @override
+  String get continueText => 'തുടരുക';
+
+  @override
+  String get continueWithGoogle => 'Google ഉപയോഗിച്ച് തുടരുക';
+
+  @override
+  String get forgotPassword => 'പാസ്‌വേഡ് മറന്നോ?';
+
+  @override
+  String get socialCommunication => 'സാമൂഹിക ആശയവിനിമയം';
+
+  @override
+  String get runScreeningModel => 'സ്ക്രീനിംഗ് മോഡൽ പ്രവർത്തിപ്പിക്കുക';
+
+  @override
+  String get exportPdfReport => 'PDF റിപ്പോർട്ട് എക്സ്പോർട്ട് ചെയ്യുക';
+
+  @override
+  String get saveOrPrintPdf => 'പ്രിന്റ് / PDF സേവ് ചെയ്യുക';
+
+  @override
+  String get sharePdfFile => 'PDF ഫയൽ പങ്കിടുക';
+
+  @override
+  String get explainabilityCompare => 'താരതമ്യം';
+
+  @override
+  String get doneText => 'പൂർത്തിയായി';
+
+  @override
+  String get addStudent => '+ വിദ്യാർത്ഥിയെ ചേർക്കുക';
 }

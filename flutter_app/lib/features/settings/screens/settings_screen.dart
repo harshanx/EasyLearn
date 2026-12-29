@@ -6,7 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../providers/settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({Key? key}) : super(key: key);
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +25,7 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: bg,
       appBar: CupertinoNavigationBar(
-        backgroundColor: bg.withOpacity(0.9),
+        backgroundColor: bg.withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: border, width: 0.5)),
         middle: Text(
           localizations.settings.toUpperCase(),
@@ -43,7 +43,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
-          child: Text('Done', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15)),
+          child: Text(localizations.doneText, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15)),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -182,8 +182,8 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         CupertinoSwitch(
                           value: settings.highContrast,
-                          activeColor: fg,
-                          trackColor: border,
+                          activeTrackColor: fg,
+                          inactiveTrackColor: border,
                           thumbColor: bg,
                           onChanged: (val) => notifier.setHighContrast(val),
                         ),
@@ -234,8 +234,8 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         CupertinoSwitch(
                           value: settings.reduceMotion,
-                          activeColor: fg,
-                          trackColor: border,
+                          activeTrackColor: fg,
+                          inactiveTrackColor: border,
                           thumbColor: bg,
                           onChanged: (val) => notifier.setReduceMotion(val),
                         ),
@@ -286,8 +286,8 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         CupertinoSwitch(
                           value: settings.themeMode == ThemeMode.dark,
-                          activeColor: fg,
-                          trackColor: border,
+                          activeTrackColor: fg,
+                          inactiveTrackColor: border,
                           thumbColor: bg,
                           onChanged: (val) {
                             notifier.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
@@ -392,7 +392,7 @@ class SettingsScreen extends ConsumerWidget {
                         activeTrackColor: fg,
                         inactiveTrackColor: border,
                         thumbColor: fg,
-                        overlayColor: fg.withOpacity(0.1),
+                        overlayColor: fg.withValues(alpha: 0.1),
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10.0),
                       ),
                       child: Slider(

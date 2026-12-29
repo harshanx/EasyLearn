@@ -1,0 +1,249 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs,tabularx,longtable,array,enumitem}
+\usepackage{graphicx,xcolor,tikz,hyperref,fancyhdr}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+\definecolor{mlblue}{HTML}{2860E8}
+\definecolor{appteal}{HTML}{13958B}
+\definecolor{apiamber}{HTML}{D47A08}
+\definecolor{recviolet}{HTML}{783AED}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{nosep,leftmargin=*}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{EasyLearn | Phase II}
+\rhead{Implementation Plan}
+\cfoot{\thepage}
+\setlength{\headheight}{15pt}
+\newcommand{\projecttitle}{EasyLearn: AI-Based Learning Difficulty Screening and Explainable Intervention Support Platform}
+\newcommand{\batch}{[Enter batch number]}
+\newcommand{\guide}{Prof. Fathima S}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[Confirm: #1]}}
+\begin{document}
+\begin{titlepage}
+\centering
+{\Large\bfseries Government Engineering College, Sreekrishnapuram, Palakkad\par}
+\vspace{6mm}
+{\large Department of Computer Science and Engineering\par}
+\vfill
+{\Large B.Tech, 8th Semester | CSD416: Project Phase II\par}
+\vspace{8mm}
+{\LARGE\bfseries Project Implementation Plan Report\par}
+\vspace{6mm}
+{\Large\bfseries \projecttitle\par}
+\vfill
+\begin{tabular}{ll}
+\multicolumn{2}{l}{\textbf{Team members}}\\[2mm]
+Vishnu Prakash P K & PKD23CS067\\
+Fathimathul Asna V P & PKD23CS020\\
+Harshan P V & PKD23CS023\\
+Rinshifa K & PKD23CS052\\[4mm]
+\textbf{Guide} & \guide\\
+\textbf{Batch} & \batch\\
+\textbf{Academic year} & \todo{academic year}\\
+\textbf{Submission date} & 29 December 2026\\
+\end{tabular}
+\vfill
+\end{titlepage}
+
+\section{Problem Definition}
+Parents and teachers may notice persistent difficulties in reading, writing or other learning activities without having an accessible way to record observations and identify useful next steps. EasyLearn aims to support structured early screening for school-age learners and provide understandable explanations and suggested learning activities.
+
+The proposed system consists of an Android application, a backend service and a model-backed screening workflow. Parents and teachers enter observations across six domains, review a risk estimate and its contributing features, and view suggested activities. The system supports screening decisions and does not provide a clinical diagnosis. Clinical validation, replacement of professional assessment and independent medical treatment decisions are outside the scope of this project.
+
+Phase I covered the literature review, problem definition and system design, with initial model work. Phase II will focus on completing and integrating the application, improving the model and explanations, evaluating the system and preparing a deployable demonstration.
+
+\section{Use Cases}
+\begin{longtable}{@{}p{0.20\textwidth}p{0.20\textwidth}p{0.51\textwidth}@{}}
+\toprule
+\textbf{Actor} & \textbf{Goal} & \textbf{Main interaction}\\ \midrule\endhead
+Parent & Create a learner profile & Sign in, enter authorized learner details, validate and save the profile.\\
+Parent / teacher & Conduct screening & Select an authorized learner, complete the six-domain questionnaire, submit it and receive a screening result.\\
+Parent / teacher & Understand a result & Open the result, review contributing features and the screening disclaimer, then view suggested activities.\\
+Parent / teacher & Review progress & Select a learner, open screening history and compare available records.\\
+Administrator & Manage content and access & Sign in with authorized privileges, manage permitted roles and maintain the intervention library.\\
+\bottomrule
+\end{longtable}
+Student access, if enabled, should be limited to the student's own permitted information. Confirm the final role permissions with the guide.
+
+\section{Review of Existing Work and Planned Improvement}
+Random forests combine decision trees for classification, while XGBoost provides a gradient-boosted tree approach \cite{breiman,chen}. SHAP attributes a model prediction to input features \cite{lundberg}. These methods can support a screening workflow, but a prediction alone does not establish a diagnosis or explain how a user should proceed.
+
+The project audit records an existing Flutter/FastAPI implementation and bundled model artifacts. It also identifies a gap in dataset provenance and a risk of label leakage because some features were derived from the label category \cite{audit}. The team will review feature construction and seek independent, representative evaluation data before making performance claims.
+
+EasyLearn plans to combine a structured questionnaire, a model-based risk estimate, feature explanations and age-appropriate activity suggestions in one mobile workflow. The team will compare candidate classifiers on a consistent dataset and evaluate the selected model using a held-out test set and cross-validation. Report per-class precision, recall and F1, with particular attention to Moderate and Elevated classes. Compare the integrated workflow against the baseline screening output for explanation availability and task completion. Record the dataset source, limitations and any consent requirements before evaluation. If independent data is unavailable, report this limitation and restrict conclusions to software testing.
+
+\section{Modules to Be Implemented}
+The following plan separates reused components from the team's implementation work. Record exact dependency versions and the selected model source from the project environment before submission.
+
+\subsection{Screening model and explanations}
+\begin{tabularx}{\textwidth}{@{}p{0.29\textwidth}Y@{}}
+\toprule
+Function & Convert six questionnaire ratings into a risk estimate and feature contributions. Input is a validated feature vector. Output is a class, probability and explanation.\\
+Source & Existing XGBoost model artifacts and SHAP library are documented in the project audit. Candidate comparisons may use scikit-learn. \todo{selected model, package versions and dataset source}.\\
+Planned changes & Compare and tune candidate models and validate explanations. No new classifier architecture is assumed.\\
+Approach & Prepare data, prevent train/test leakage, train and evaluate models, serialize the selected pipeline and integrate inference into FastAPI.\\
+Responsible & Vishnu Prakash P K\\ \bottomrule
+\end{tabularx}
+
+\subsection{Android application}
+\begin{tabularx}{\textwidth}{@{}p{0.29\textwidth}Y@{}}
+\toprule
+Function & Capture profile and questionnaire data and display results, history and activities. Input is user interaction and API responses. Output is validated requests and accessible screens.\\
+Source & Flutter, Dart and Riverpod. \todo{SDK and package versions}.\\
+Planned changes & Use existing frameworks without modifying them. Implement project-specific screens, navigation, localization and accessibility settings.\\
+Approach & Build reusable widgets, connect services and test role-specific flows.\\
+Responsible & Fathimathul Asna V P\\ \bottomrule
+\end{tabularx}
+
+\subsection{Backend, authentication and storage}
+\begin{tabularx}{\textwidth}{@{}p{0.29\textwidth}Y@{}}
+\toprule
+Function & Accept authenticated requests, enforce access rules and store profiles and screenings. Input is validated API data and identity tokens. Output is authorized responses and persisted records.\\
+Source & FastAPI, SQLAlchemy, SQLite or PostgreSQL and the existing JWT flow. Firebase integration is a planned option in the design documents. \todo{confirm authentication choice, versions and deployment database}.\\
+Planned changes & Reuse frameworks without modifying them. Implement routes, authorization, data access and deployment configuration.\\
+Approach & Define schemas, verify tokens on protected routes, test access controls and deploy the service with secure configuration.\\
+Responsible & Harshan P V\\ \bottomrule
+\end{tabularx}
+
+\subsection{Recommendations and evaluation}
+\begin{tabularx}{\textwidth}{@{}p{0.29\textwidth}Y@{}}
+\toprule
+Function & Map contributing features and learner age or grade to suitable activities. Output is a ranked list with reasons.\\
+Source & Team-developed ranking logic and activity library. \todo{activity sources and permissions}.\\
+Planned changes & Implement category mapping, filtering and ranking. Reuse existing libraries without modification.\\
+Approach & Test ranking rules, integrate the result screen, run usability and regression checks and document limitations.\\
+Responsible & Rinshifa K, with integration support from all members\\ \bottomrule
+\end{tabularx}
+
+\clearpage
+\section{Implementation Plan with Gantt Chart}
+The department's implementation window is 21 December 2026 to 26 March 2027. The chart includes 14--20 December as preparatory work. The team schedule supplied extends to 31 March. For this draft, the final period ends on 26 March to align with the department deadline. Confirm the revised dates and review milestones with the guide. Periods W1--W9 are planning intervals of unequal length.
+
+% Each period has an inclusive start and end. Dates and durations below use
+% calendar days. Edit these definitions and the period numbers in the rows.
+\def\startdate#1{\csname start#1\endcsname}
+\def\enddate#1{\csname end#1\endcsname}
+\def\offset#1{\csname offset#1\endcsname}
+\def\lastoffset#1{\csname lastoffset#1\endcsname}
+\newcommand{\period}[5]{\expandafter\def\csname start#1\endcsname{#2}\expandafter\def\csname end#1\endcsname{#3}\expandafter\def\csname offset#1\endcsname{#4}\expandafter\def\csname lastoffset#1\endcsname{#5}}
+\period{1}{14 Dec 26}{20 Dec 26}{0}{6}
+\period{2}{21 Dec 26}{03 Jan 27}{7}{20}
+\period{3}{04 Jan 27}{17 Jan 27}{21}{34}
+\period{4}{18 Jan 27}{31 Jan 27}{35}{48}
+\period{5}{01 Feb 27}{14 Feb 27}{49}{62}
+\period{6}{15 Feb 27}{28 Feb 27}{63}{76}
+\period{7}{01 Mar 27}{14 Mar 27}{77}{90}
+\period{8}{15 Mar 27}{21 Mar 27}{91}{97}
+\period{9}{22 Mar 27}{26 Mar 27}{98}{102}
+\newcommand{\bargrid}[3]{%
+\begin{tikzpicture}[x=3.8mm,y=1mm,baseline=-0.6ex]
+\foreach \i in {0,...,8}{\fill[black!4] (\i,0) rectangle ++(1,4);}
+\pgfmathtruncatemacro{\a}{#1-1}\pgfmathtruncatemacro{\b}{#2}
+\fill[#3,rounded corners=0.6pt] (\a,0.6) rectangle (\b,3.4);
+\foreach \i in {0,...,9}{\draw[black!22,thin] (\i,0)--(\i,4);}
+\draw[black!22,thin] (0,0) rectangle (9,4);
+\end{tikzpicture}}
+\newcommand{\taskrow}[4]{#1 & \startdate{#2} & \enddate{#3} & \number\numexpr\lastoffset{#3}-\offset{#2}+1\relax & \bargrid{#2}{#3}{#4}\\}
+\newcommand{\grouphead}[2]{\multicolumn{5}{l}{\textcolor{#2}{\textbf{#1}}}\\}
+\newcommand{\charthead}{\toprule\textbf{Activity} & \textbf{Start} & \textbf{End} & \textbf{Days} & \makebox[34.2mm][s]{\tiny 1\hfill 2\hfill 3\hfill 4\hfill 5\hfill 6\hfill 7\hfill 8\hfill 9}\\\midrule}
+\newcommand{\chartlegend}{\small W1: 14--20 Dec; W2: 21 Dec--3 Jan; W3: 4--17 Jan; W4: 18--31 Jan; W5: 1--14 Feb; W6: 15--28 Feb; W7: 1--14 Mar; W8: 15--21 Mar; W9: 22--26 Mar. Years follow the dates in the chart.\par}
+% Portrait charts use the same A4 page size and margins as the report.
+% One member per page keeps task names and dates readable.
+\newcommand{\teamchartheading}[1]{\subsection*{Team schedule: #1}\chartlegend\footnotesize}
+\teamchartheading{Vishnu Prakash P K}
+\begin{tabularx}{\linewidth}{@{}Y p{18mm} p{18mm} r @{\hspace{2mm}} l@{}}
+\charthead
+\taskrow{Task breakdown and ML planning}{1}{1}{mlblue}
+\taskrow{Feature engineering and dataset preparation}{2}{2}{mlblue}
+\taskrow{Implement initial ML models}{3}{4}{mlblue}
+\taskrow{Add and compare explanations}{5}{5}{mlblue}
+\taskrow{Model optimization and tuning}{6}{6}{mlblue}
+\taskrow{Validate model and refine results}{7}{8}{mlblue}
+\taskrow{Final metrics and demo support}{9}{9}{mlblue}
+\bottomrule\end{tabularx}\par
+\clearpage
+\teamchartheading{Fathimathul Asna V P}
+\begin{tabularx}{\linewidth}{@{}Y p{18mm} p{18mm} r @{\hspace{2mm}} l@{}}
+\charthead
+\taskrow{UI/UX design and app architecture}{1}{1}{appteal}
+\taskrow{App foundation and screen implementation}{2}{2}{appteal}
+\taskrow{Questionnaire and profile flows}{3}{3}{appteal}
+\taskrow{Feature integration and navigation}{4}{5}{appteal}
+\taskrow{Dashboards, language and accessibility}{6}{6}{appteal}
+\taskrow{Integration testing and fixes}{7}{7}{appteal}
+\taskrow{APK release and demo support}{8}{9}{appteal}
+\bottomrule\end{tabularx}\par
+\clearpage
+\teamchartheading{Harshan P V}
+\begin{tabularx}{\linewidth}{@{}Y p{18mm} p{18mm} r @{\hspace{2mm}} l@{}}
+\charthead
+\taskrow{Backend and deployment planning}{1}{1}{apiamber}
+\taskrow{Implement FastAPI endpoints}{2}{2}{apiamber}
+\taskrow{Firebase and database integration}{3}{3}{apiamber}
+\taskrow{API testing and server optimization}{4}{5}{apiamber}
+\taskrow{Middleware and secure communication}{6}{6}{apiamber}
+\taskrow{Security and integration testing}{7}{7}{apiamber}
+\taskrow{Cloud deployment}{8}{8}{apiamber}
+\taskrow{Final deployment and release}{9}{9}{apiamber}
+\bottomrule\end{tabularx}\par
+\clearpage
+\teamchartheading{Rinshifa K}
+\begin{tabularx}{\linewidth}{@{}Y p{18mm} p{18mm} r @{\hspace{2mm}} l@{}}
+\charthead
+\taskrow{Recommendation and test planning}{1}{1}{recviolet}
+\taskrow{Recommendation research and design}{2}{4}{recviolet}
+\taskrow{Intervention and recommendation module}{5}{5}{recviolet}
+\taskrow{History and dashboard integration}{6}{6}{recviolet}
+\taskrow{System and usability testing}{7}{7}{recviolet}
+\taskrow{Fixes and regression testing}{8}{8}{recviolet}
+\taskrow{Documentation and demo}{9}{9}{recviolet}
+\bottomrule\end{tabularx}\par
+\clearpage
+\subsection*{Milestones}
+\begin{tabularx}{\textwidth}{@{}p{0.24\textwidth}Y@{}}
+\toprule
+Date & Milestone and owner\\ \midrule
+20 Dec 2026 & Plan and task allocation, all members.\\
+17 Jan 2027 & Initial profile and API integration, app and backend owners.\\
+28 Feb 2027 & Feature-complete screening and recommendation workflow, all members.\\
+14 Mar 2027 & Integration and system testing, all members.\\
+21 Mar 2027 & Deployment candidate, backend and app owners.\\
+26 Mar 2027 & Final evaluation and project completion, all members.\\
+\todo{review dates} & Department review milestones. Add the announced dates when available.\\
+\bottomrule
+\end{tabularx}
+
+\section{Risks and Dependencies}
+\begin{tabularx}{\textwidth}{@{}p{0.29\textwidth}Y@{}}
+\toprule
+Risk or dependency & Mitigation\\ \midrule
+Dataset quality or licensing & Verify provenance and permitted use, document missing data and limitations, and avoid using unapproved data.\\
+Model performance or bias & Evaluate per-class results and inspect errors. Report limitations and retain the screening-only disclaimer.\\
+External service availability & Test Firebase and hosting integration early, document configuration and maintain a local development setup.\\
+Sensitive learner information & Minimize stored data, enforce authorization and use synthetic or appropriately consented test records.\\
+Integration delays & Agree on API schemas early, use integration tests and reserve time for regression fixes.\\
+\bottomrule
+\end{tabularx}
+
+\begin{thebibliography}{9}
+\bibitem{breiman} L. Breiman, ``Random forests,'' \emph{Machine Learning}, vol. 45, pp. 5--32, 2001.
+\bibitem{chen} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 785--794.
+\bibitem{lundberg} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Advances in Neural Information Processing Systems}, vol. 30, 2017.
+\bibitem{audit} EasyLearn team, \emph{Verified Project Audit}, project repository, 27 Oct. 2026, \texttt{PROJECT\_AUDIT.md}.
+\end{thebibliography}
+
+\section{Declaration on the Use of Existing Work and AI Tools}
+The team will acknowledge all external algorithms, models, tools, code, datasets and text used in this report and the project. The report represents the team's original work. Any AI tools used and their contributions will be disclosed here before submission. \todo{record actual AI tool use and acknowledgements}.
+
+\clearpage
+\section*{Remarks of the Project Guide}
+\addcontentsline{toc}{section}{Remarks of the Project Guide}
+\vspace{10mm}
+\foreach \n in {1,...,7}{\noindent\rule{\textwidth}{0.4pt}\par\vspace{7mm}}
+\vspace{10mm}
+Guide signature: \rule{55mm}{0.4pt}\hfill Date: \rule{35mm}{0.4pt}
+\end{document}

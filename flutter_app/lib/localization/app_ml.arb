@@ -64,5 +64,18 @@
   "privacyPolicy": "സ്വകാര്യതാ നയം",
   "aboutProject": "ഈ പ്രോജക്റ്റിനെക്കുറിച്ച്",
   "offlineWarning": "സ്ക്രീനിംഗ് സർവീസുമായി ബന്ധപ്പെടാൻ സാധിക്കുന്നില്ല. ദയവായി നിങ്ങളുടെ ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിക്കുക.",
-  "demoModeActive": "ഡെമോ മോഡ് സജീവം (സിമുലേഷൻ ഡാറ്റ ഉപയോഗിക്കുന്നു)"
+  "demoModeActive": "ഡെമോ മോഡ് സജീവം (സിമുലേഷൻ ഡാറ്റ ഉപയോഗിക്കുന്നു)",
+  "signIn": "സൈൻ ഇൻ",
+  "createParentAccount": "രക്ഷിതാവിന്റെ അക്കൗണ്ട്",
+  "continueText": "തുടരുക",
+  "continueWithGoogle": "Google ഉപയോഗിച്ച് തുടരുക",
+  "forgotPassword": "പാസ്‌വേഡ് മറന്നോ?",
+  "socialCommunication": "സാമൂഹിക ആശയവിനിമയം",
+  "runScreeningModel": "സ്ക്രീനിംഗ് മോഡൽ പ്രവർത്തിപ്പിക്കുക",
+  "exportPdfReport": "PDF റിപ്പോർട്ട് എക്സ്പോർട്ട് ചെയ്യുക",
+  "saveOrPrintPdf": "പ്രിന്റ് / PDF സേവ് ചെയ്യുക",
+  "sharePdfFile": "PDF ഫയൽ പങ്കിടുക",
+  "explainabilityCompare": "താരതമ്യം",
+  "doneText": "പൂർത്തിയായി",
+  "addStudent": "+ വിദ്യാർത്ഥിയെ ചേർക്കുക"
 }

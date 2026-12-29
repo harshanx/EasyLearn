@@ -1,0 +1,165 @@
+{
+  "version": "20261229_153950",
+  "selected_algorithm": "XGBoostClassifier",
+  "selection_rationale": "Ranked by Elevated recall, Moderate recall, and leak-free 5-fold CV Macro-F1 (preferring XGBoost on ties for TreeSHAP compatibility).",
+  "dataset_limitations": "Synthetic-profile caveat: base domain difficulty ratings and 4-tier risk labels (None, Mild, Moderate, Elevated) are deterministically synthesized from NEURO_PROFILES and CHALLENGE_BOOST on top of WALS demographic rows (with synthetic school-age remapping). Benchmark scores verify separability and leak-free pipeline integrity, not clinical validity.",
+  "training_samples": 10000,
+  "benchmark_results": {
+    "XGBoostClassifier": {
+      "algorithm": "XGBoostClassifier",
+      "train_accuracy": 1.0,
+      "test_accuracy": 0.9995,
+      "test_macro_f1": 0.9988551636485352,
+      "test_macro_recall": 0.998546511627907,
+      "moderate_recall": 1.0,
+      "elevated_recall": 1.0,
+      "cv_accuracy_mean": 1.0,
+      "cv_accuracy_std": 0.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_recall_mean": 1.0,
+      "per_class_report": {
+        "None": {
+          "precision": 0.9966777408637874,
+          "recall": 1.0,
+          "f1-score": 0.9983361064891847,
+          "support": 300.0
+        },
+        "Mild": {
+          "precision": 1.0,
+          "recall": 0.9941860465116279,
+          "f1-score": 0.9970845481049563,
+          "support": 172.0
+        },
+        "Moderate": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 1231.0
+        },
+        "Elevated": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 297.0
+        },
+        "accuracy": 0.9995,
+        "macro avg": {
+          "precision": 0.9991694352159468,
+          "recall": 0.998546511627907,
+          "f1-score": 0.9988551636485352,
+          "support": 2000.0
+        },
+        "weighted avg": {
+          "precision": 0.9995016611295681,
+          "recall": 0.9995,
+          "f1-score": 0.999499687110404,
+          "support": 2000.0
+        }
+      }
+    },
+    "RandomForestClassifier": {
+      "algorithm": "RandomForestClassifier",
+      "train_accuracy": 1.0,
+      "test_accuracy": 1.0,
+      "test_macro_f1": 1.0,
+      "test_macro_recall": 1.0,
+      "moderate_recall": 1.0,
+      "elevated_recall": 1.0,
+      "cv_accuracy_mean": 1.0,
+      "cv_accuracy_std": 0.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_recall_mean": 1.0,
+      "per_class_report": {
+        "None": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 300.0
+        },
+        "Mild": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 172.0
+        },
+        "Moderate": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 1231.0
+        },
+        "Elevated": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 297.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2000.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2000.0
+        }
+      }
+    },
+    "LogisticRegression": {
+      "algorithm": "LogisticRegression",
+      "train_accuracy": 1.0,
+      "test_accuracy": 1.0,
+      "test_macro_f1": 1.0,
+      "test_macro_recall": 1.0,
+      "moderate_recall": 1.0,
+      "elevated_recall": 1.0,
+      "cv_accuracy_mean": 1.0,
+      "cv_accuracy_std": 0.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_recall_mean": 1.0,
+      "per_class_report": {
+        "None": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 300.0
+        },
+        "Mild": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 172.0
+        },
+        "Moderate": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 1231.0
+        },
+        "Elevated": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 297.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2000.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2000.0
+        }
+      }
+    }
+  }
+}

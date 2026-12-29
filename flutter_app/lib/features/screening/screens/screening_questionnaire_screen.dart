@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../services/screening_service.dart';
 import 'screening_result_screen.dart';
 
@@ -11,11 +12,11 @@ class ScreeningQuestionnaireScreen extends ConsumerStatefulWidget {
   final String? grade;
 
   const ScreeningQuestionnaireScreen({
-    Key? key,
+    super.key,
     required this.studentId,
     required this.studentName,
     this.grade,
-  }) : super(key: key);
+  });
 
   @override
   ConsumerState<ScreeningQuestionnaireScreen> createState() =>
@@ -81,11 +82,16 @@ class _ScreeningQuestionnaireScreenState
 
   Future<void> _submitScreening() async {
     setState(() => _isLoading = true);
+    final selectedTags = _clinicalTags.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
     try {
       final service = ScreeningService();
       final result = await service.predictScreening(
         studentId: widget.studentId,
         features: Map<String, double>.from(_scores),
+        clinicalTags: selectedTags,
       );
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -96,6 +102,7 @@ class _ScreeningQuestionnaireScreenState
             studentName: widget.studentName,
             result: result,
             scores: Map<String, double>.from(_scores),
+            clinicalTags: selectedTags,
           ),
         ),
       );
@@ -117,7 +124,17 @@ class _ScreeningQuestionnaireScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final localizedTitles = {
+      'reading_difficulty': '1. ${l10n.reading}',
+      'writing_difficulty': '2. ${l10n.writing}',
+      'math_difficulty': '3. ${l10n.mathematics}',
+      'attention_difficulty': '4. ${l10n.attention}',
+      'memory_difficulty': '5. ${l10n.memory}',
+      'social_difficulty': '6. ${l10n.socialCommunication}',
+    };
 
     final bg = isDark ? AppTheme.darkBackground : const Color(0xFFFFFFFF);
     final surface = isDark ? AppTheme.darkSurface : const Color(0xFFF7F7F9);
@@ -128,7 +145,7 @@ class _ScreeningQuestionnaireScreenState
     return Scaffold(
       backgroundColor: bg,
       appBar: CupertinoNavigationBar(
-        backgroundColor: bg.withOpacity(0.9),
+        backgroundColor: bg.withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: border, width: 0.5)),
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -243,7 +260,7 @@ class _ScreeningQuestionnaireScreenState
 
             // Header Marker
             Text(
-              'COGNITIVE DOMAIN RATINGS (1 TO 5 SCALE)',
+              l10n.areasOfDifficulty.toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -257,6 +274,7 @@ class _ScreeningQuestionnaireScreenState
             ..._domainConfigs.map((domain) {
               final key = domain['key']!;
               final currentVal = _scores[key]!;
+              final titleText = localizedTitles[key] ?? domain['title']!;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 16),
@@ -270,7 +288,7 @@ class _ScreeningQuestionnaireScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      domain['title']!,
+                      titleText,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -337,7 +355,7 @@ class _ScreeningQuestionnaireScreenState
                   ],
                 ),
               );
-            }).toList(),
+            }),
 
             const SizedBox(height: 16),
 
@@ -433,7 +451,7 @@ class _ScreeningQuestionnaireScreenState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Run Cognitive Model',
+                            l10n.runScreeningModel,
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,

@@ -1,5 +1,5 @@
 import json
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 from datetime import datetime
 from typing import Optional, Dict, List
 
@@ -33,11 +33,14 @@ class ScreeningResponse(ScreeningBase):
     # Extra fields populated in-memory after prediction (not persisted)
     top_features: Optional[List[str]] = None
     class_probabilities: Optional[Dict[str, float]] = None
+    lime_explanation: Optional[Dict[str, float]] = None
+    model_version: Optional[str] = None
+    clinical_tags: Optional[List[str]] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ScreeningRequest(BaseModel):
     student_id: str
     features: Dict[str, float]
+    clinical_tags: Optional[List[str]] = None

@@ -164,7 +164,7 @@ class AppTheme {
 
       // AppBar HIG Translucent style
       appBarTheme: AppBarTheme(
-        backgroundColor: (isDark ? darkBackground : offWhiteSurface).withOpacity(0.9),
+        backgroundColor: (isDark ? darkBackground : offWhiteSurface).withValues(alpha: 0.9),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -236,51 +236,6 @@ class AppTheme {
         color: isDark ? darkHairline : paleHairline,
         thickness: 0.5,
         space: 1,
-      ),
-    );
-  }
-
-  // Diagnostic Risk Level Badge Helpers
-  static Widget buildRiskBadge(String riskLevel) {
-    final normRisk = riskLevel.trim().toLowerCase();
-    Color bg;
-    Color fg;
-    Border? border;
-
-    if (normRisk == 'none' || normRisk == 'baseline' || normRisk == 'low') {
-      bg = riskLowBg;
-      fg = riskLowText;
-      border = Border.all(color: riskLowStroke, width: 1);
-    } else if (normRisk == 'mild') {
-      bg = riskMildBg;
-      fg = riskMildText;
-      border = null;
-    } else if (normRisk == 'moderate') {
-      bg = riskModerateBg;
-      fg = riskModerateText;
-      border = null;
-    } else {
-      // Elevated / Priority
-      bg = riskElevatedBg;
-      fg = riskElevatedText;
-      border = null;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(9999),
-        border: border,
-      ),
-      child: Text(
-        riskLevel.toUpperCase(),
-        style: GoogleFonts.hankenGrotesk(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: fg,
-          letterSpacing: 0.5,
-        ),
       ),
     );
   }
