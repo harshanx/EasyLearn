@@ -179,7 +179,7 @@ service cloud.firestore {
         (
           (
             isOwner(userId) &&
-            request.resource.data.role == 'parent' &&
+            request.resource.data.role in ['parent', 'teacher'] &&
             request.resource.data.createdAt == request.time &&
             emailMatchesAuthToken(request.resource.data.email)
           ) ||

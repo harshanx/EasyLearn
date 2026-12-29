@@ -30,7 +30,8 @@ void main() {
 
     // Verify main branding assets and Firebase Auth controls are visible
     expect(find.text('EasyLearn'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Teacher Login'), findsOneWidget);
+    expect(find.text('Parent Login'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2)); // Email and Password inputs
   });
@@ -54,7 +55,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('സൈൻ ഇൻ'), findsOneWidget);
+    expect(find.text('Teacher Login'), findsOneWidget);
   });
 
   testWidgets('ScreeningResultScreen switches between SHAP, LIME, and Compare', (WidgetTester tester) async {

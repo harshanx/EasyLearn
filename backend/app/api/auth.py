@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
+from fastapi import Body
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import UserResponse
@@ -90,8 +91,18 @@ async def login(
 
 
 @router.post("/firebase")
-async def firebase_session(current_user: User = Depends(get_current_active_user)):
+async def firebase_session(
+    payload: Optional[Dict[str, str]] = Body(default=None),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
     """Verify Firebase Bearer token, sync user record, and return profile + role."""
+    req_role = (payload or {}).get("requested_role", "").strip().lower()
+    if req_role == "teacher" and current_user.role == UserRole.PARENT:
+        # Allow newly provisioned mobile teacher signup when Firestore role wasn't read server-side
+        current_user.role = UserRole.TEACHER
+        db.commit()
+        db.refresh(current_user)
     return {
         "auth_provider": "firebase",
         "user": UserResponse.model_validate(current_user),

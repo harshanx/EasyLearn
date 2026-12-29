@@ -147,7 +147,11 @@ def link_parent_records_for_user(user: User, db: Session) -> None:
     db.commit()
 
 
-def sync_firebase_user(claims: dict, db: Session) -> User:
+def sync_firebase_user(
+    claims: dict,
+    db: Session,
+    requested_role: Optional[str] = None,
+) -> User:
     """Resolve or provision the SQL User record corresponding to a verified Firebase UID."""
     uid = claims.get("uid") or claims.get("user_id") or claims.get("sub")
     if not uid:
@@ -179,6 +183,11 @@ def sync_firebase_user(claims: dict, db: Session) -> User:
         link_parent_records_for_user(user, db)
         return user
 
+    safe_requested = (
+        UserRole.TEACHER
+        if (requested_role or "").strip().lower() == "teacher"
+        else UserRole.PARENT
+    )
     seed_base = email.split("@")[0] if email and "@" in email else f"fb_{uid[:8]}"
     username = _unique_username(db, seed_base)
     user = User(
@@ -187,7 +196,7 @@ def sync_firebase_user(claims: dict, db: Session) -> User:
         email=email or f"{uid}@firebase.local",
         hashed_password=get_password_hash(secrets.token_urlsafe(32)),
         full_name=display_name,
-        role=firestore_role or UserRole.PARENT,
+        role=firestore_role or safe_requested,
     )
     db.add(user)
     db.commit()

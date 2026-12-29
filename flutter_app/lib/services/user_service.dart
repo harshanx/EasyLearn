@@ -87,6 +87,7 @@ class UserService {
   /// Sync current Firebase Auth user with FastAPI & Firestore `/users/{uid}`.
   Future<Map<String, dynamic>> syncFirebaseSession({
     String? fallbackDisplayName,
+    String requestedRole = 'parent',
   }) async {
     final fbUser = _authService.currentFirebaseUser;
     if (fbUser == null) {
@@ -96,14 +97,17 @@ class UserService {
     final firestoreRole = await _authService.syncFirestoreUserProfile(
       fbUser,
       fallbackDisplayName: fallbackDisplayName,
+      requestedRole: requestedRole,
     );
     final idToken = await _authService.getToken(forceRefresh: true);
     if (idToken == null || idToken.isEmpty) {
       throw Exception('Could not retrieve Firebase ID token.');
     }
 
-    final response = await _apiService.post(ApiConfig.authFirebaseEndpoint)
-        as Map<String, dynamic>;
+    final response = await _apiService.post(
+      ApiConfig.authFirebaseEndpoint,
+      body: {'requested_role': requestedRole},
+    ) as Map<String, dynamic>;
     final user = Map<String, dynamic>.from(response['user'] as Map);
 
     final effectiveRole =

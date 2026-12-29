@@ -32,6 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _authService = AuthService();
   final _userService = UserService();
 
+  String _selectedLoginRole = 'teacher';
   bool _isRegisterMode = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -70,8 +71,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _completeFirebaseSignIn({String? fallbackDisplayName}) async {
+    final requestedRole = _isRegisterMode ? 'teacher' : _selectedLoginRole;
     final syncedUser = await _userService.syncFirebaseSession(
       fallbackDisplayName: fallbackDisplayName,
+      requestedRole: requestedRole,
     );
     final role = (syncedUser['effective_role'] ??
             syncedUser['role'] ??
@@ -249,63 +252,75 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 28),
 
-                  // Sign In / Register Mode Switch
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: border, width: 0.5),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => _isRegisterMode = false),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: !_isRegisterMode ? fg : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  l10n.signIn,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: !_isRegisterMode ? bg : textMuted,
+                  // Teacher Login / Parent Login Switch (when signing in)
+                  if (!_isRegisterMode)
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: border, width: 0.5),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() => _selectedLoginRole = 'teacher'),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: _selectedLoginRole == 'teacher' ? fg : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Teacher Login',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedLoginRole == 'teacher' ? bg : textMuted,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => _isRegisterMode = true),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _isRegisterMode ? fg : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  l10n.createParentAccount,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: _isRegisterMode ? bg : textMuted,
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() => _selectedLoginRole = 'parent'),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: _selectedLoginRole == 'parent' ? fg : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Parent Login',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedLoginRole == 'parent' ? bg : textMuted,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    )
+                  else
+                    Center(
+                      child: Text(
+                        'Create Teacher Account',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 16),
 
                   // Credentials Inset Card
@@ -465,11 +480,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      Text(
-                        'Teacher & Parent login only • Admin via web',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: textSubtle,
+                      GestureDetector(
+                        onTap: () => setState(() => _isRegisterMode = !_isRegisterMode),
+                        child: Text(
+                          _isRegisterMode
+                              ? 'Already have an account? Sign In'
+                              : 'No account? Create one as Teacher',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
                         ),
                       ),
                     ],

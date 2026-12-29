@@ -168,6 +168,7 @@ class AuthService {
   Future<String?> syncFirestoreUserProfile(
     fb_auth.User fbUser, {
     String? fallbackDisplayName,
+    String requestedRole = 'parent',
   }) async {
     final db = _firestore;
     if (db == null) return null;
@@ -196,14 +197,15 @@ class AuthService {
           photo.length <= 2048 &&
           (photo.startsWith('https://') || photo.startsWith('http://'));
 
+      final safeRole = (requestedRole == 'teacher') ? 'teacher' : 'parent';
       await docRef.set({
         'email': fbUser.email ?? '',
         'displayName': displayName,
-        'role': 'parent',
+        'role': safeRole,
         'createdAt': FieldValue.serverTimestamp(),
         if (hasValidPhoto) 'photoURL': photo,
       });
-      return 'parent';
+      return safeRole;
     } catch (_) {
       // Firestore may not be provisioned yet; backend SQL role remains available.
       return null;
