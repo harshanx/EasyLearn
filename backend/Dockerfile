@@ -17,4 +17,6 @@ COPY app ./app
 COPY ml ./ml
 COPY init_db.py seed_data.py seed_interventions.py ./
 
+RUN python ml/train_model.py && python seed_interventions.py
+
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
