@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 from fastapi import Body
 from app.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.user import UserResponse
 from app.auth import (
     verify_password,
