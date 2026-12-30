@@ -19,7 +19,7 @@ class StudentService {
     List<Map<String, String>> parents = const [],
   }) async {
     return await _apiService.post(
-      ApiConfig.studentsEndpoint,
+      '${ApiConfig.studentsEndpoint}/',
       body: {
         'student_id': studentId,
         'full_name': fullName,
